@@ -1,0 +1,5 @@
+Reader 2 opened library and selectable PDF text layer { assets: 23, api: 8 }
+Reader 1 opened library and selectable PDF text layer { assets: 23, api: 8 }
+Reader 3 opened library and selectable PDF text layer { assets: 23, api: 8 }
+Reader 4 opened library and selectable PDF text layer { assets: 23, api: 8 }
+PASS four simultaneous cold starts, static and private response policies, no HTTP errors 159.0.4402.55

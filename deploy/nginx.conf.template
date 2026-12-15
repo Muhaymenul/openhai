@@ -1,0 +1,195 @@
+worker_processes 2;
+pid /tmp/nginx.pid;
+error_log /dev/stderr warn;
+
+events { worker_connections 1024; }
+http {
+    server_tokens off;
+    log_format limited '$time_iso8601 $request_method $status $body_bytes_sent';
+    access_log /dev/stdout limited;
+    client_body_temp_path /tmp/body;
+    proxy_temp_path /tmp/proxy;
+    fastcgi_temp_path /tmp/cgi;
+    uwsgi_temp_path /tmp/uwsgi;
+    scgi_temp_path /tmp/scgi;
+    resolver 127.0.0.11 valid=15s ipv6=off;
+    client_header_timeout 15s;
+    client_body_timeout 45s;
+    keepalive_timeout 25s;
+    send_timeout 60s;
+
+    map $http_host $known_host {
+        default 0;
+        "__AUTHORITY__" 1;
+    }
+    map $http_origin $source {
+        default other;
+        "" missing;
+        "https://__AUTHORITY__" same;
+    }
+    map $request_method $action {
+        default blocked;
+        GET read;
+        HEAD read;
+        POST write;
+        PUT write;
+        PATCH write;
+        DELETE write;
+    }
+    map "$action:$source" $source_allowed {
+        default 0;
+        "read:missing" 1;
+        "read:same" 1;
+        "write:same" 1;
+    }
+    map $source $internal_origin {
+        default "";
+        same "http://127.0.0.1:3000";
+    }
+    # Authorize the raw request before proxying; keep dynamic and static routes separate.
+    map $request_uri $route {
+        default closed;
+        "~^[^?]*/\.\.?(?:/|\?|$)" closed;
+        "~^/api/research/(?:settings/provider|backup|restore)(?:/|\?|$)" closed;
+        "~^/api/research(?:/[A-Za-z0-9_-]+)*/?(?:\?.*)?$" api;
+        "~^/(?:workspace/?)?(?:\?.*)?$" site;
+        "~^/_next/static/(?:(?:[A-Za-z0-9_.@~()\[\]-]|%5[Bb]|%5[Dd])+/)*(?:[A-Za-z0-9_.@~()\[\]-]|%5[Bb]|%5[Dd])+\.(?:js|mjs|css|woff2?|ttf|wasm|svg|png|jpg|jpeg|gif|webp|ico)(?:\?.*)?$" site;
+        "~^/_next/image\?url=%2[Ff]logo\.png&w=[0-9]+&q=75$" site;
+        "~^/vendor/research-cover/[a-z0-9-]+\.webp(?:\?.*)?$" site;
+        "~^/vendor/research-fonts/[A-Za-z0-9_.-]+\.woff2(?:\?.*)?$" site;
+        "~^/offline/pdf/images/[A-Za-z0-9_-]+\.(?:svg|png|gif)(?:\?.*)?$" site;
+        "~^/(?:logo\.(?:png|svg)|favicon\.ico|icon\.svg|apple-icon\.png|manifest\.webmanifest)(?:\?.*)?$" site;
+    }
+    map "$route:$action" $allowed {
+        default 0;
+        "site:read" 1;
+        "api:read" 1;
+        "api:write" 1;
+    }
+    map "$action:$http_sec_fetch_site" $cross_write {
+        default 0;
+        "write:cross-site" 1;
+    }
+    # Only the personal session can travel to Next.js. Keep Basic credentials at the gateway.
+    map $http_cookie $account_cookie {
+        default "";
+        "~(?:^|;\\s*)(__Host-OpenHai=[0-9a-f]{64})(?:;|$)" $1;
+    }
+    map "$action:$uri" $account_writes {
+        default "";
+        "~^write:/api/research/account/?$" $binary_remote_addr;
+    }
+    map $action $writer {
+        default "";
+        write $binary_remote_addr;
+    }
+    map "$request_method:$uri" $uploads {
+        default "";
+        "~^POST:/api/research/papers/?$" $server_name;
+        "~^PUT:/api/research/papers/[A-Za-z0-9_-]+/pdf/?$" $server_name;
+    }
+    # A class may share one address. Keep page assets out of the research
+    # request budget. The same authentication and allowlist apply to both.
+    map "$route:$uri" $asset {
+        default 0;
+        ~^site:/(?:_next/static/|vendor/research-(?:cover|fonts)/|offline/pdf/images/) 1;
+    }
+    map $asset $application_client {
+        default $binary_remote_addr;
+        1 "";
+    }
+    map $asset $asset_client {
+        default "";
+        1 $binary_remote_addr;
+    }
+    map "$status:$uri" $cache_policy {
+        default "private, no-store";
+        ~^200:/_next/static/ "private, max-age=31536000, immutable";
+    }
+    limit_conn_zone $uploads zone=pdf:1m;
+    limit_conn_zone $binary_remote_addr zone=clients:4m;
+    limit_req_zone $application_client zone=all_requests:4m rate=30r/s;
+    limit_req_zone $asset_client zone=assets:4m rate=120r/s;
+    limit_req_zone $account_writes zone=account:1m rate=2r/s;
+    limit_req_zone $writer zone=writes:4m rate=8r/s;
+
+    server {
+        listen 8443 ssl;
+        server_name __HOST__;
+        ssl_certificate /run/tls/fullchain.pem;
+        ssl_certificate_key /run/tls/privkey.pem;
+        ssl_protocols TLSv1.2 TLSv1.3;
+        ssl_session_tickets off;
+        ssl_session_cache shared:TLS:4m;
+        absolute_redirect off;
+        if ($known_host = 0) { return 421; }
+        if ($route = closed) { return 404; }
+        if ($allowed = 0) { return 405; }
+        if ($source_allowed = 0) { return 403; }
+        if ($cross_write = 1) { return 403; }
+
+        auth_basic "OpenHai";
+        auth_basic_user_file /run/auth/users;
+        limit_req_status 429;
+        limit_conn_status 429;
+        limit_conn clients 64;
+        limit_conn pdf 4;
+        limit_req zone=all_requests burst=96 nodelay;
+        limit_req zone=assets burst=480 nodelay;
+        limit_req zone=account burst=20 nodelay;
+        limit_req zone=writes burst=24 nodelay;
+        client_max_body_size 2m;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options DENY always;
+        add_header Referrer-Policy no-referrer always;
+        add_header Cache-Control $cache_policy always;
+        proxy_hide_header Access-Control-Allow-Origin;
+        proxy_hide_header Cache-Control;
+        proxy_hide_header X-Content-Type-Options;
+        proxy_hide_header Referrer-Policy;
+        proxy_hide_header X-Frame-Options;
+        proxy_hide_header Strict-Transport-Security;
+        proxy_hide_header X-Powered-By;
+
+        # Drop gateway credentials, unrelated cookies and all client routing headers.
+        set $upstream_app web:3000;
+        proxy_pass_request_headers off;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host "127.0.0.1:3000";
+        proxy_set_header Origin $internal_origin;
+        proxy_set_header X-Forwarded-Host "127.0.0.1:3000";
+        proxy_set_header X-Forwarded-Proto http;
+        proxy_set_header Cookie $account_cookie;
+        proxy_set_header X-Session-Tag $http_x_session_tag;
+        proxy_set_header X-OpenHai-Gateway 1;
+        proxy_set_header Content-Type $http_content_type;
+        proxy_set_header Accept $http_accept;
+        proxy_set_header Accept-Language $http_accept_language;
+        proxy_set_header Range $http_range;
+        proxy_set_header If-Range $http_if_range;
+        proxy_set_header If-Match $http_if_match;
+        proxy_set_header If-None-Match $http_if_none_match;
+        proxy_set_header If-Modified-Since $http_if_modified_since;
+        proxy_buffering off;
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 300s;
+        proxy_redirect http://127.0.0.1:3000/ https://__AUTHORITY__/;
+        proxy_redirect http://localhost:3000/ https://__AUTHORITY__/;
+        proxy_redirect http://web:3000/ https://__AUTHORITY__/;
+        location = /manifest.webmanifest {
+            default_type application/manifest+json;
+            return 200 '{"name":"教研阅记","short_name":"教研阅记","start_url":"/workspace","display":"browser"}';
+        }
+        location = /_next/image { proxy_pass http://$upstream_app/logo.png; }
+        location ~* ^/api/research/(?:settings/provider|backup|restore)(?:/|$) { return 404; }
+        location ~ ^/api/research/papers(?:/[A-Za-z0-9_-]+/pdf)?/?$ {
+            client_max_body_size 105m;
+            proxy_request_buffering off;
+            proxy_pass http://$upstream_app;
+        }
+        location / { proxy_pass http://$upstream_app; }
+    }
+}
+

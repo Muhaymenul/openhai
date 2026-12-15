@@ -1,0 +1,7 @@
+PASS gateway UID 101 readonly, cap_drop ALL, no-new-privileges, healthy, port mapping {'8443/tcp': [{'HostIp': '127.0.0.1', 'HostPort': '18515'}]} pids 64 MiB 256
+PASS web UID 1000 readonly, cap_drop ALL, no-new-privileges, healthy, port mapping none pids 256 MiB 2048
+PASS engine UID 10001 readonly, cap_drop ALL, no-new-privileges, healthy, port mapping none pids 128 MiB 896
+PASS db UID 70 readonly, cap_drop ALL, no-new-privileges, healthy, port mapping none pids 120 MiB 768
+PASS DB app role f|f|f|f|f (superuser, create role, create db, replication, bypass RLS)
+PASS storage is internal
+PASS research is internal

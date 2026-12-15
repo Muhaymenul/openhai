@@ -1,0 +1,422 @@
+.entry,
+.wait,
+.dialog {
+  color-scheme: light;
+  color: #292927;
+  background: #fffefa;
+  font:
+    15px/1.6 var(--font-geist-sans),
+    "Microsoft YaHei",
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(440px, 1fr);
+  min-height: 100dvh;
+}
+
+.art {
+  position: relative;
+  min-height: 100%;
+  background: #d8c8ae url("/vendor/research-cover/school-of-athens.webp")
+    center / cover;
+}
+
+.art figcaption {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 75px clamp(24px, 3vw, 56px) 32px;
+  background: linear-gradient(transparent, #211913ab);
+  font: 18px/1.4 var(--font-research-serif);
+  color: white;
+  letter-spacing: 0.06em;
+}
+
+.art span {
+  margin-left: 10px;
+  font-size: 14px;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 34px;
+  padding: clamp(32px, 6vh, 78px) clamp(24px, 5vw, 96px);
+}
+
+.brand,
+.inner {
+  width: min(100%, 384px);
+  margin-inline: auto;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 24px/1.2 var(--font-research-serif);
+  letter-spacing: 0.05em;
+}
+
+.inner {
+  margin-block: auto;
+  padding-bottom: 5vh;
+}
+
+.inner h1,
+.heading h2 {
+  font: 600 clamp(28px, 2.65vw, 40px)/1.32 var(--font-research-serif);
+  letter-spacing: 0.02em;
+}
+
+.lead {
+  margin: 10px 0 32px;
+  color: #6c675e;
+}
+
+.entry button,
+.dialog button,
+button.settings,
+button.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.entry button:disabled,
+.dialog button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.form {
+  display: grid;
+  gap: 18px;
+}
+
+.form label {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.form input,
+.form select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  margin-top: 6px;
+  padding: 10px 13px;
+  border: 1px solid #d6d2c9;
+  border-radius: 7px;
+  background: #fff;
+  color: #242521;
+  font:
+    normal 16px/1.45 var(--font-geist-sans),
+    "Microsoft YaHei",
+    sans-serif;
+}
+
+.form input::placeholder {
+  color: #85837e;
+  font-size: 14px;
+}
+
+.form input:focus,
+.form select:focus {
+  border-color: #6c634d;
+  box-shadow: 0 0 0 3px #a79a7626;
+  outline: none;
+}
+
+.form small,
+.description,
+.confirm p {
+  display: block;
+  color: #68645e;
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.65;
+  font-weight: normal;
+}
+
+.form code {
+  display: block;
+  overflow-wrap: anywhere;
+  color: #3d3932;
+}
+
+.password {
+  position: relative;
+}
+
+.password input {
+  padding-right: 46px;
+}
+
+.password button {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 44px;
+  color: #605f59;
+}
+
+.form .primary,
+.actions .danger {
+  min-height: 46px;
+  border-radius: 7px;
+  padding-inline: 16px;
+  background: #2c302f;
+  color: white;
+  font-weight: 500;
+  gap: 12px;
+}
+
+.form .primary:hover {
+  background: #424641;
+}
+
+.switch {
+  margin-top: 22px;
+  color: #66635d;
+  font-size: 14px;
+  text-align: center;
+}
+
+.switch button,
+button.settings {
+  color: #5a4830;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  padding: 4px;
+}
+
+.wait {
+  min-height: 100dvh;
+  display: grid;
+  place-content: center;
+  gap: 16px;
+}
+
+.archive {
+  width: min(100vw, 490px);
+  padding: 28px;
+}
+
+.archive h1 {
+  font: 600 28px/1.4 var(--font-research-serif);
+}
+
+.archive p {
+  color: #625e55;
+  margin: 16px 0;
+}
+
+.archive button {
+  color: #584936;
+  font: inherit;
+  background: transparent;
+  margin: 4px 12px 4px 0;
+  padding: 8px 0;
+  border: 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.archive .primary {
+  width: 100%;
+  margin-top: 16px;
+  background: #2c302f;
+  color: white;
+  border-radius: 7px;
+  text-decoration: none;
+}
+
+button.avatar.avatar {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border-radius: 50%;
+  color: #393d3b;
+  background: #f4f2ed;
+  box-shadow: inset 0 0 0 1px #3c362815;
+}
+
+button.avatar:hover,
+.heading button:hover {
+  background: #eae6df;
+}
+
+.entry button:focus-visible,
+.dialog button:focus-visible,
+button.settings:focus-visible,
+button.avatar:focus-visible {
+  outline: 2px solid #645237;
+  outline-offset: 2px;
+}
+
+.dialog {
+  width: min(calc(100vw - 28px), 438px);
+  max-height: calc(100dvh - 36px);
+  margin: auto;
+  border: 1px solid #dfdcd4;
+  border-radius: 14px;
+  box-shadow: 0 24px 84px #1d1d222e;
+  padding: 24px 28px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.dialog::backdrop {
+  background: #181a195c;
+}
+
+.heading,
+.identity,
+.keyHeading,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+}
+
+.heading h2 {
+  font-size: 25px;
+}
+
+.heading button {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+}
+
+.identity {
+  margin: 14px 0 18px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #e6e2dc;
+}
+
+.identity strong {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.identity button,
+.dialog .remove {
+  min-height: 32px;
+  color: #75463b;
+  flex-shrink: 0;
+  font-size: 14px;
+}
+
+.keyHeading {
+  justify-content: flex-start;
+  gap: 7px;
+}
+
+.dialog h3 {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.keyHeading span {
+  margin-left: auto;
+  color: #535c51;
+  font-size: 13px;
+}
+
+.dialog .form {
+  margin: 16px 0 0;
+  gap: 12px;
+}
+
+.dialog input,
+.dialog select {
+  min-height: 41px;
+  padding-block: 7px;
+}
+
+.dialog .remove {
+  margin-top: 10px;
+}
+
+.dialog .error,
+.status {
+  margin-top: 10px;
+}
+
+.error {
+  font-size: 14px;
+  color: #9d3323;
+  overflow-wrap: anywhere;
+}
+
+.status {
+  font-size: 14px;
+  color: #385c45;
+}
+
+.actions {
+  justify-content: flex-end;
+  gap: 22px;
+  margin-top: 22px;
+}
+
+.actions .danger {
+  min-height: 38px;
+  background: #873e2b;
+}
+
+@media (max-width: 760px) {
+  .entry {
+    display: flex;
+    flex-direction: column;
+  }
+  .art {
+    height: clamp(120px, 22dvh, 205px);
+    min-height: 0;
+    background-position: center 54%;
+  }
+  .art figcaption {
+    display: none;
+  }
+  .panel {
+    flex: 1;
+    gap: 24px;
+    padding: 24px;
+  }
+  .inner {
+    padding-bottom: 16px;
+  }
+  .brand {
+    font-size: 21px;
+  }
+  .brand img {
+    width: 31px;
+    height: auto;
+  }
+  .lead {
+    margin-bottom: 22px;
+    font-size: 14px;
+  }
+  .dialog {
+    padding: 20px;
+  }
+}
+
+@media (max-width: 760px) and (max-height: 620px) {
+  .art {
+    display: none;
+  }
+}

@@ -1,0 +1,8 @@
+Edge 159.0.4402.55 https://localhost:18515/workspace 教研阅记 · PaperFlow × Papernook after 1440 x 920
+saved "Students read the first chapter on feedback.\nTeachers used the evidence to improve each lesson.\nThese results apply" created true rects 3
+saved "irst chapter on feedback.\nTeachers used the evidence to improve" created false rects 3
+saved "results apply to the whole classroom." created true rects 1
+after reloading, annotations: 2 geometry: [[[52,673.5,337.8,691.8],[52,655.5,386.7,673.5],[52,637.2,183.9,655.5]],[[95.2,637.2,343.4,655.8]]]
+saved "d class participation and self-regu-\nlation in the following semest" created true rects 2
+PASS continuous highlight, undo, Esc, mark again, exit, persisted count
+PASS all reader actions with no uncaught errors or failed HTTP responses

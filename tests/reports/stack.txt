@@ -1,0 +1,17 @@
+test_authentication (__main__.EmptyWorkspace.test_authentication) ... ok
+test_create_and_recover (__main__.EmptyWorkspace.test_create_and_recover) ... PASS PDF upload, original hash, cover and full text. Pages: 2
+PASS PDF highlight, replay and readback on page 2
+PASS note replay, edit, stale edit rejected, history and Markdown export
+PASS trash, restore, associated note
+PASS example import and duplicate filtering
+ok
+test_gateway_administrative_routes (__main__.EmptyWorkspace.test_gateway_administrative_routes) ... ok
+test_read_modules (__main__.EmptyWorkspace.test_read_modules) ... ok
+test_rpc_without_model (__main__.EmptyWorkspace.test_rpc_without_model) ... ok
+test_same_origin_required (__main__.EmptyWorkspace.test_same_origin_required) ... ok
+test_tls_and_browser_policy (__main__.EmptyWorkspace.test_tls_and_browser_policy) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 1.947s
+
+OK

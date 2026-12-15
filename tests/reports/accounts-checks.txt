@@ -1,0 +1,158 @@
+## tests
+web-vitest.json  425/425 passed
+web-postgres.json  18/18 passed
+
+## pytest
+........................................................................ [ 69%]
+...............................                                          [100%]
+--------------- generated xml file: /results/accounts-python.xml ---------------
+103 passed in 3.14s
+
+## deploy
+test_complete (test_backup.RecoveryPolicy.test_complete) ... ok
+test_existing_volume_is_never_replaced (test_backup.RecoveryPolicy.test_existing_volume_is_never_replaced) ... ok
+test_interrupted_copy (test_backup.RecoveryPolicy.test_interrupted_copy) ... ok
+test_no_live_backups (test_backup.RecoveryPolicy.test_no_live_backups) ... ok
+test_reject_links_before_import (test_backup.RecoveryPolicy.test_reject_links_before_import) ... ok
+test_actual_initialization (test_deployment.Deployment.test_actual_initialization) ... ok
+正在核对并导入运行文件，首次启动或版本更新需要稍等。
+test_checksum_failure_never_imports (test_deployment.Deployment.test_checksum_failure_never_imports) ... ok
+test_credentials (test_deployment.Deployment.test_credentials) ... ok
+test_default_loopback (test_deployment.Deployment.test_default_loopback) ... ok
+test_domain_and_port_rules (test_deployment.Deployment.test_domain_and_port_rules) ... ok
+test_generate_public_config_and_check_domain (test_deployment.Deployment.test_generate_public_config_and_check_domain) ... ok
+test_partial_failure_cleans_only_new_state (test_deployment.Deployment.test_partial_failure_cleans_only_new_state) ... ok
+test_public_requires_domain_and_certificate_pair (test_deployment.Deployment.test_public_requires_domain_and_certificate_pair) ... ok
+test_refuses_overwrite (test_deployment.Deployment.test_refuses_overwrite) ... ok
+test_auto_start_waits_until_docker_ready (test_startup.Launcher.test_auto_start_waits_until_docker_ready) ... ok
+test_classroom_cannot_publish_local_workspace (test_startup.Launcher.test_classroom_cannot_publish_local_workspace) ... ok
+test_classroom_prompts_for_files_not_key_content (test_startup.Launcher.test_classroom_prompts_for_files_not_key_content) ... ok
+test_corrupt_new_bundle_preserves_installed_config (test_startup.Launcher.test_corrupt_new_bundle_preserves_installed_config) ... ok
+test_customized_gateway_is_preserved (test_startup.Launcher.test_customized_gateway_is_preserved) ... ok
+test_existing_classroom_reuses_login_and_displays_only_share_url (test_startup.Launcher.test_existing_classroom_reuses_login_and_displays_only_share_url) ... ok
+test_first_use_refuses_existing_volumes (test_startup.Launcher.test_first_use_refuses_existing_volumes) ... ok
+test_gateway_rebind_retries_after_interrupted_start (test_startup.Launcher.test_gateway_rebind_retries_after_interrupted_start) ... ok
+test_gateway_rebinds_only_once_for_stock_local_configuration (test_startup.Launcher.test_gateway_rebinds_only_once_for_stock_local_configuration) ... ok
+test_missing_images_trigger_reimport (test_startup.Launcher.test_missing_images_trigger_reimport) ... ok
+test_no_browser_when_start_fails (test_startup.Launcher.test_no_browser_when_start_fails) ... ok
+test_old_local_tools_update_without_replacing_custom_compose (test_startup.Launcher.test_old_local_tools_update_without_replacing_custom_compose) ... ok
+test_remote_context_is_rejected (test_startup.Launcher.test_remote_context_is_rejected) ... ok
+test_stop_will_not_boot_desktop (test_startup.Launcher.test_stop_will_not_boot_desktop) ... ok
+test_windows_updates_once_then_uses_existing_saved_port (test_startup.Launcher.test_windows_updates_once_then_uses_existing_saved_port) ... ok
+test_wrong_password_confirmation_retries_inline (test_startup.Launcher.test_wrong_password_confirmation_retries_inline) ... ok
+
+----------------------------------------------------------------------
+Ran 30 tests in 1.644s
+
+OK
+
+## stack
+test_authentication (__main__.EmptyWorkspace.test_authentication) ... ok
+test_create_and_recover (__main__.EmptyWorkspace.test_create_and_recover) ... PASS PDF upload, original hash, cover and full text. Pages: 2
+PASS PDF highlight, replay and readback on page 2
+PASS note replay, edit, stale edit rejected, history and Markdown export
+PASS trash, restore, associated note
+PASS example import and duplicate filtering
+ok
+test_gateway_administrative_routes (__main__.EmptyWorkspace.test_gateway_administrative_routes) ... ok
+test_read_modules (__main__.EmptyWorkspace.test_read_modules) ... ok
+test_rpc_without_model (__main__.EmptyWorkspace.test_rpc_without_model) ... ok
+test_same_origin_required (__main__.EmptyWorkspace.test_same_origin_required) ... ok
+test_tls_and_browser_policy (__main__.EmptyWorkspace.test_tls_and_browser_policy) ... ok
+test_write_size_limit (__main__.EmptyWorkspace.test_write_size_limit) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 2.187s
+
+OK
+
+## persisted
+test_after_restart (__main__.ReadBack.test_after_restart) ... ok
+test_authentication (__main__.ReadBack.test_authentication) ... ok
+test_gateway_administrative_routes (__main__.ReadBack.test_gateway_administrative_routes) ... ok
+test_read_modules (__main__.ReadBack.test_read_modules) ... ok
+test_rpc_without_model (__main__.ReadBack.test_rpc_without_model) ... ok
+test_same_origin_required (__main__.ReadBack.test_same_origin_required) ... ok
+test_tls_and_browser_policy (__main__.ReadBack.test_tls_and_browser_policy) ... ok
+test_write_size_limit (__main__.ReadBack.test_write_size_limit) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.931s
+
+OK
+
+## privacy
+test_documents_notes_search_and_synthesis (__main__.Isolation.test_documents_notes_search_and_synthesis) ... ok
+test_group_access_alone_does_not_open_personal_data (__main__.Isolation.test_group_access_alone_does_not_open_personal_data) ... ok
+test_identity_and_reauthentication (__main__.Isolation.test_identity_and_reauthentication) ... ok
+test_parallel_readers_do_not_swap_pool_context (__main__.Isolation.test_parallel_readers_do_not_swap_pool_context) ... ok
+test_personal_key_lifecycle_and_no_fallback (__main__.Isolation.test_personal_key_lifecycle_and_no_fallback) ... ok
+test_wrong_tab_cannot_write_and_logout_invalidates_cookie (__main__.Isolation.test_wrong_tab_cannot_write_and_logout_invalidates_cookie) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 2.703s
+
+OK
+
+## storage
+PASS stored password digest and session hash, distinct ciphertext for repeated key
+PASS personal credential removed from active database row
+
+## container
+PASS gateway UID 101 readonly, cap_drop ALL, no-new-privileges, healthy, port mapping {'8443/tcp': [{'HostIp': '127.0.0.1', 'HostPort': '18515'}]} pids 64 MiB 256
+PASS web UID 1000 readonly, cap_drop ALL, no-new-privileges, healthy, port mapping none pids 256 MiB 2048
+PASS engine UID 10001 readonly, cap_drop ALL, no-new-privileges, healthy, port mapping none pids 128 MiB 896
+PASS db UID 70 readonly, cap_drop ALL, no-new-privileges, healthy, port mapping none pids 120 MiB 768
+PASS DB app role f|f|f|f|f (superuser, create role, create db, replication, bypass RLS)
+PASS storage is internal
+PASS research is internal
+
+## legacy
+PASS old gateway and release imported fixture PDF
+PASS automatic gateway upgrade and empty first member workspace
+PASS owner code required, original paper IDs and PDF checksum, no duplicate claim
+
+## ui
+PASS Edge 159.0.4402.55 https://localhost:18515/workspace 教研阅记 · PaperFlow × Papernook 1440x920
+PASS registration, mobile layout, personal key save, no browser storage, removal
+Search 2 [ 'thread', 'theory', 'debate' ]
+PASS bilingual evidence, three types of clues, graph confirmation with two sources, attributed draft and Markdown
+PASS draft citation opened source PDF
+PASS logout, re-login, persisted research note and no HTTP/page errors
+
+## browser
+Browser 159.0.4402.55 desktop 1440×920, mobile viewport 390×844
+PASS gallery pause and resume
+PASS small-screen home navigation and width [ 390, 390 ]
+PASS library search
+PASS PDF canvas and selectable text layer
+PASS real mouse drag on page 2, exact quote and persisted highlight
+PASS reload
+PASS no HTTP error responses or uncaught exceptions in observed journey
+
+## group-start
+Reader 1 opened library and selectable PDF text layer { assets: 43, api: 10 }
+Reader 3 opened library and selectable PDF text layer { assets: 43, api: 10 }
+Reader 2 opened library and selectable PDF text layer { assets: 43, api: 10 }
+Reader 4 opened library and selectable PDF text layer { assets: 43, api: 10 }
+PASS four simultaneous cold starts, static and private response policies, no HTTP errors 159.0.4402.55
+
+## highlight
+Edge 159.0.4402.55 https://localhost:18515/workspace 教研阅记 · PaperFlow × Papernook after 1440 x 920
+saved "Students read the first chapter on feedback.\nTeachers used the evidence to improve each lesson.\nThese results apply" created true rects 3
+saved "irst chapter on feedback.\nTeachers used the evidence to improve" created false rects 3
+saved "results apply to the whole classroom." created true rects 1
+after reloading, annotations: 2 geometry: [[[52,673.5,337.8,691.8],[52,655.5,386.7,673.5],[52,637.2,183.9,655.5]],[[95.2,637.2,343.4,655.8]]]
+saved "d class participation and self-regu-\nlation in the following semest" created true rects 2
+PASS continuous highlight, undo, Esc, mark again, exit, persisted count
+PASS all reader actions with no uncaught errors or failed HTTP responses
+
+## public
+PASS bundle saved 456807424 26976150f497a6be1b63aecd4e56fe449be9aa4a05a681567e4193e3f7ff4dbf
+PASS verified bundle reload with all four release images
+PASS GET /workspace 200
+PASS POST /api/research/account 200
+PASS GET /api/research/health 200
+PASS POST /api/research/examples/import 201
+PASS synthetic TLS name and same-origin writes, loopback binding only
+PASS restored prior local release tags

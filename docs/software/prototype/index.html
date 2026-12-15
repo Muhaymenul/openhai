@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; script-src 'self' file:; style-src 'self' file:; font-src 'self' file:; base-uri 'none'; form-action 'none'">
+  <title>教研阅记 · 离线交互原型</title>
+  <link rel="stylesheet" href="prototype.css">
+  <script src="prototype.js" defer></script>
+</head>
+<body>
+<header class="masthead frame">
+  <button class="brand" data-page="home" aria-label="教研阅记，返回首页"><img src="../../../code/frontend/public/logo.png" alt="" width="36" height="40">教研阅记</button>
+  <nav aria-label="工作区" id="nav" hidden>
+    <button data-page="library">文献库</button><button data-page="notes">研究笔记</button><button data-page="graph">知识图谱</button>
+  </nav>
+  <div class="tools">
+    <button id="search" title="搜索文献库，Ctrl 或 ⌘ 加 K" aria-label="搜索文献库">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="10" cy="10" r="6.7"/><path d="M15 15l6 6"/></svg>
+      <kbd>Ctrl K</kbd>
+    </button>
+    <button class="outline" id="import">＋ 导入论文</button>
+  </div>
+</header>
+<noscript>请启用浏览器的 JavaScript 来演示文献阅读与笔记交互。</noscript>
+<main class="frame">
+  <section id="home" class="view">
+    <div class="hero">
+      <div class="opening">
+        <p class="eyebrow">教 育 研 究 &nbsp; / &nbsp; 阅 读 工 作 台</p>
+        <h1 tabindex="-1">让阅读，<br>通向发现<span>。</span></h1>
+        <button id="resume" class="primary">继续阅读 <span aria-hidden="true">⟶</span></button>
+        <small id="resumeLabel"></small>
+      </div>
+      <figure>
+        <button id="gallery" aria-label="单击画作暂停轮播" aria-pressed="false">
+          <img class="wing left" alt="" aria-hidden="true">
+          <img class="wing right" alt="" aria-hidden="true">
+          <span class="canvas"><img class="art current" src="../../../code/frontend/public/vendor/research-cover/school-of-athens.webp" alt="雅典学院"><img class="art" alt=""></span>
+        </button>
+        <figcaption><span id="caption"></span><span id="playState"></span></figcaption>
+      </figure>
+    </div>
+    <div class="entries">
+      <button id="journal"><span>教育研究速递<small>期刊新文献 · 摘要导读</small></span><i>↗</i></button>
+      <button data-page="library">文献库<i>→</i></button><button data-page="notes">研究笔记<i>→</i></button><button data-page="graph">知识图谱<i>→</i></button>
+    </div>
+  </section>
+  <section id="library" class="view page" hidden>
+    <p class="eyebrow">01 &nbsp; / &nbsp; 文献库</p>
+    <h1 tabindex="-1">课堂反馈与学习</h1>
+    <div class="subrow"><span id="paperCount"></span><button class="link" data-page="graph">比较两篇文献 →</button></div>
+    <div id="list"></div>
+  </section>
+  <section id="reader" class="view page" hidden>
+    <div class="subrow"><button class="link" data-page="library">← 文献库</button><button data-page="graph" class="link">比较文献 →</button></div>
+    <div class="reading">
+      <article class="paper">
+        <p class="eyebrow" id="leaf"></p>
+        <h1 tabindex="-1" id="paperTitle"></h1>
+        <h2 id="heading"></h2>
+        <p id="intro"></p>
+        <p><button id="quote" aria-pressed="false"></button></p>
+        <p id="closure"></p>
+        <p class="folio" id="folio"></p>
+      </article>
+      <aside>
+        <p class="eyebrow">原文批注</p>
+        <p id="guide">单击左侧点线标出的原句，试着为它加上高亮和评论。</p>
+        <div id="evidence" hidden>
+          <blockquote id="excerpt"></blockquote>
+          <label for="comment">我的评论</label>
+          <textarea id="comment" rows="3" placeholder="这个指标衡量了什么？"></textarea>
+          <button class="link" id="commentSave">保存评论</button>
+          <details><summary>这句话能支持什么判断？</summary><p id="answer"></p><small>示例解读 · 预置内容</small></details>
+          <button id="compose" class="primary">带出处写笔记 →</button>
+        </div>
+      </aside>
+    </div>
+  </section>
+  <section id="notes" class="view page" hidden>
+    <p class="eyebrow">02 &nbsp; / &nbsp; 研究笔记</p>
+    <h1 tabindex="-1">反馈给了谁，又测了什么？</h1>
+    <div class="noteGrid">
+      <aside><p class="eyebrow">本条笔记的证据</p><blockquote id="noteQuote"></blockquote><button id="noteSource" class="link"></button></aside>
+      <div>
+        <label for="draft">我的判断</label>
+        <textarea id="draft" rows="8" placeholder="写下自己的理解，保留适用条件。"></textarea>
+        <div class="subrow"><small id="saveLabel">本次演示保留，刷新后重置</small><button id="saveNote" class="primary">保存笔记</button></div>
+        <div class="subrow"><span>换一篇论文，结论还成立吗？</span><button data-page="graph" class="link">核对双方证据 →</button></div>
+        <div id="noteIndex"></div>
+      </div>
+    </div>
+  </section>
+  <section id="graph" class="view page" hidden>
+    <p class="eyebrow">03 &nbsp; / &nbsp; 知识图谱</p>
+    <h1 tabindex="-1">共同方法，相同结论？</h1>
+    <div id="edge">
+      <button class="node" data-open="0">A<br>同伴反馈</button><span class="line"></span>
+      <span class="rel">共同方法<small id="status"></small></span>
+      <span class="line"></span><button class="node" data-open="1">B<br>教师反馈</button>
+    </div>
+    <div class="evidencePair" id="pair"></div>
+    <div class="subrow verdict"><p>两项研究都对照了前后两稿，衡量的分别是<span>论据修订</span>和<span>引用格式</span>。是否只保留「共同方法」关系？</p><button class="primary" id="approve">确认关系</button></div>
+  </section>
+</main>
+<footer class="frame"><span>离线交互原型 &nbsp; / &nbsp; 合成材料</span><span>仅本页暂存，刷新重置</span></footer>
+<dialog id="overlay" aria-labelledby="dialogTitle">
+  <div class="subrow"><h2 id="dialogTitle"></h2><button class="close" aria-label="关闭对话框">×</button></div>
+  <div id="find" hidden><label for="keyword">输入题名或正文关键词</label><input type="search" id="keyword" autocomplete="off" placeholder="例如，反馈"><div id="results"></div></div>
+  <div id="upload" hidden><p>模拟添加第三篇文献《自我调节与修订计划》。只导入内置样本，不会读取本机文件。</p><button class="primary" id="sample">导入示例文献</button></div>
+  <div id="feed" hidden>
+    <p class="eyebrow">合成期刊条目 &nbsp; / &nbsp; 教学与学习</p>
+    <h3>自我调节与修订计划</h3>
+    <p>学习者在修改初稿前列出目标，再在修改后逐条说明执行情况。研究聚焦计划与实际修订之间的差距。</p>
+    <p class="muted">真实版提供期刊与 DOI 入口。此处仅供体验，不对应真实论文。</p>
+    <button class="primary" id="openFeed">将示例加入文献库 →</button>
+  </div>
+</dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

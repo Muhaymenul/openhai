@@ -1,0 +1,5 @@
+初始化完成。账号 reader，启动后访问 https://read.example.org/workspace
+PASS GET /workspace 200
+PASS GET /api/research/health 200
+PASS POST /api/research/examples/import 201
+PASS synthetic TLS name and same-origin writes, loopback binding only

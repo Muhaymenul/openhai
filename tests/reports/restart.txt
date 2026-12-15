@@ -1,0 +1,13 @@
+test_after_restart (__main__.ReadBack.test_after_restart) ... ok
+test_authentication (__main__.ReadBack.test_authentication) ... ok
+test_gateway_administrative_routes (__main__.ReadBack.test_gateway_administrative_routes) ... ok
+test_read_modules (__main__.ReadBack.test_read_modules) ... ok
+test_rpc_without_model (__main__.ReadBack.test_rpc_without_model) ... ok
+test_same_origin_required (__main__.ReadBack.test_same_origin_required) ... ok
+test_tls_and_browser_policy (__main__.ReadBack.test_tls_and_browser_policy) ... ok
+test_write_size_limit (__main__.ReadBack.test_write_size_limit) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.619s
+
+OK

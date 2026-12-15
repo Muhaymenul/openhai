@@ -2,10 +2,10 @@
 
 | 部分 | 来源与许可 |
 | --- | --- |
-| Papernook | [上游仓库](https://github.com/affromero/papernook)，MIT；原版权见 [app/LICENSE](app/LICENSE) |
-| PaperFlow | [上游仓库](https://github.com/weijian-ai/PaperFlow)，MIT；原版权见 [services/paperflow/LICENSE](services/paperflow/LICENSE) |
-| 思源宋体 | Adobe Source Han Serif，SIL OFL 1.1，原文见 `app/public/vendor/research-fonts/LICENSE.txt` |
-| PDF.js | Mozilla，[Apache-2.0](https://github.com/mozilla/pdf.js/blob/master/LICENSE)；依赖锁定在 `app/package-lock.json`，构建时生成阅读器资源 |
+| Papernook | [上游仓库](https://github.com/affromero/papernook)，MIT；原版权见 [code/frontend/LICENSE](code/frontend/LICENSE) |
+| PaperFlow | [上游仓库](https://github.com/weijian-ai/PaperFlow)，MIT；原版权见 [code/core_engine/paperflow/LICENSE](code/core_engine/paperflow/LICENSE) |
+| 思源宋体 | Adobe Source Han Serif，SIL OFL 1.1，原文见 `code/frontend/public/vendor/research-fonts/LICENSE.txt` |
+| PDF.js | Mozilla，[Apache-2.0](https://github.com/mozilla/pdf.js/blob/master/LICENSE)；依赖锁定在 `code/frontend/package-lock.json`，构建时生成阅读器资源 |
 | Three.js | [Three.js](https://github.com/mrdoob/three.js)，MIT；分发资源配套 LICENSE，版本见锁文件 |
 | 原创示例 PDF | `examples/` 三份合成教学资料，正文声明 CC0 |
 | 本机字体 | Michelangelus、Times New Roman、STSong 仅通过浏览器本机字体访问；仓库分发字体为上表思源宋体 |
@@ -28,3 +28,4 @@
 《最后的晚餐》的数字复制图像由 Commons 用户 **Binarystring** 上传，文件页另列 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)；本项目的 `last-supper.webp` 是顶部裁切、缩放及 WebP 转码版本，按同一许可提供。`saint-mark-preaching.webp` 对应原图由 **Gsimonov** 提供，标记为 CC0 1.0。其余文件页将图像标记为公共领域二维美术作品的忠实复制。各文件的原始来源与标记见上表链接。
 
 首页 Logo 来自项目提供的“古典哲人月桂头像徽章”素材。
+

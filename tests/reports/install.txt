@@ -1,0 +1,13 @@
+Loaded image: openhai15/web:release
+Loaded image: openhai15/engine:release
+Loaded image: openhai15/gateway:release
+Loaded image: openhai15/postgres:18
+初始化完成。账号 reader，启动后访问 https://localhost:18515/workspace
+ Container openhai-qa-1215-db-1 Healthy 
+ Container openhai-qa-1215-engine-1 Healthy 
+ Container openhai-qa-1215-web-1 Healthy 
+ Container openhai-qa-1215-db-1 Healthy 
+ Container openhai-qa-1215-web-1 Healthy 
+ Container openhai-qa-1215-engine-1 Healthy 
+ Container openhai-qa-1215-gateway-1 Healthy 
+浏览器入口 https://localhost:18515/workspace 账号 reader。本机演示使用自签证书。

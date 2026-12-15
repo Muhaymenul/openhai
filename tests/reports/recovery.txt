@@ -1,0 +1,8 @@
+OK documents 645120 bytes 61772b3b9bd663c689d813e332617397d3bcead9b0396e15f1d12954058fd17e
+OK database 67624960 bytes a42330fdb4ae1a69a4c578ad437c8d66e3e4745fb945a13795f1928b6718f43f
+OK sessions 10240 bytes e35d0d32a28e68b71b05525ad91fdfd373b7b2c3697da8ecd5ea55ddc20dd365
+完成。请另行保管或还原同一次部署的 .env 和 config，再启动服务。
+OK documents 645120 bytes 61772b3b9bd663c689d813e332617397d3bcead9b0396e15f1d12954058fd17e
+OK database 67624960 bytes a42330fdb4ae1a69a4c578ad437c8d66e3e4745fb945a13795f1928b6718f43f
+OK sessions 10240 bytes e35d0d32a28e68b71b05525ad91fdfd373b7b2c3697da8ecd5ea55ddc20dd365
+完成。请另行保管或还原同一次部署的 .env 和 config，再启动服务。

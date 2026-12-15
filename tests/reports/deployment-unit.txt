@@ -1,0 +1,19 @@
+test_complete (test_backup.RecoveryPolicy.test_complete) ... ok
+test_existing_volume_is_never_replaced (test_backup.RecoveryPolicy.test_existing_volume_is_never_replaced) ... ok
+test_interrupted_copy (test_backup.RecoveryPolicy.test_interrupted_copy) ... ok
+test_no_live_backups (test_backup.RecoveryPolicy.test_no_live_backups) ... ok
+test_reject_links_before_import (test_backup.RecoveryPolicy.test_reject_links_before_import) ... ok
+test_actual_initialization (test_deployment.Deployment.test_actual_initialization) ... ok
+test_checksum_failure_never_imports (test_deployment.Deployment.test_checksum_failure_never_imports) ... ok
+test_credentials (test_deployment.Deployment.test_credentials) ... ok
+test_default_loopback (test_deployment.Deployment.test_default_loopback) ... ok
+test_domain_and_port_rules (test_deployment.Deployment.test_domain_and_port_rules) ... ok
+test_generate_public_config_and_check_domain (test_deployment.Deployment.test_generate_public_config_and_check_domain) ... ok
+test_partial_failure_cleans_only_new_state (test_deployment.Deployment.test_partial_failure_cleans_only_new_state) ... ok
+test_public_requires_domain_and_certificate_pair (test_deployment.Deployment.test_public_requires_domain_and_certificate_pair) ... ok
+test_refuses_overwrite (test_deployment.Deployment.test_refuses_overwrite) ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 2.028s
+
+OK

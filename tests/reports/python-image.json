@@ -1,0 +1,13 @@
+{
+  "python": "3.12.16",
+  "openssl": "OpenSSL 3.5.10 1 Dec 2026",
+  "uid": 10001,
+  "gid": 10001,
+  "compiled_python_files": 41,
+  "pip_check": "No broken requirements found.",
+  "verified_locked_dependencies": 21,
+  "synthetic_characters": 2000000,
+  "matching_pages": 2000,
+  "window_1200_peak_traced_bytes": 20757,
+  "search_k4_peak_traced_bytes": 134185
+}

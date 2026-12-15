@@ -1,0 +1,8 @@
+Browser 159.0.4402.55 desktop 1440×920, mobile viewport 390×844
+PASS gallery pause and resume
+PASS small-screen home navigation and width [ 390, 390 ]
+PASS library search
+PASS PDF canvas and selectable text layer
+PASS real mouse drag on page 2, exact quote and persisted highlight
+PASS reload
+PASS no HTTP error responses or uncaught exceptions in observed journey

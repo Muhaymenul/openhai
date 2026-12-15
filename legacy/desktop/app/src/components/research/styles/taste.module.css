@@ -1,0 +1,623 @@
+/* Taste: achromatic-ledger, seed 1628111998. The existing six-destination
+   workspace keeps labelled navigation; paper covers and source text are its face.
+   Fluid canvas: viewport - 208px navigation - 2 * 28px gutters, with 16px gaps. Real covers and source-linked notes carry the identity. */
+@media screen {
+  .workspaceRoot:not(.coverRoot) {
+    --ink: #262a25;
+    --muted: #63685e;
+    --line: #dfe1d9;
+    --indigo: #343a30;
+    --teal: #596148;
+    --wash: #f5f5f1;
+    --research-header-height: 52px;
+    background: var(--wash);
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  .workspaceRoot .sidebar,
+  .workspaceRoot .sidebarOpen {
+    width: 208px;
+    padding: 22px 12px 14px;
+    background: #f5f5f1;
+    color: #343a30;
+    border-color: #dfe1d9;
+  }
+
+  .workspaceRoot .brand {
+    padding: 0 6px 20px;
+    margin-bottom: 18px;
+    border-color: #dfe1d9;
+    gap: 9px;
+  }
+
+  .workspaceRoot .brand strong {
+    color: #262a25;
+    font-size: 22px;
+    letter-spacing: 0.04em;
+  }
+
+  .workspaceRoot .brandMark {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    width: 38px;
+    height: 42px;
+  }
+
+  .workspaceRoot .navigation {
+    gap: 4px;
+  }
+
+  .workspaceRoot .navItem,
+  .workspaceRoot .navActive {
+    min-height: 40px;
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 14px !important;
+    letter-spacing: 0;
+    color: #555b50 !important;
+  }
+
+  .workspaceRoot .navItem:hover,
+  .workspaceRoot .navActive,
+  .workspaceRoot .navActive:hover {
+    background: #e5e8df;
+    color: #262a25 !important;
+  }
+
+  .workspaceRoot .navActive svg {
+    color: inherit;
+  }
+  .workspaceRoot .navItem small,
+  .workspaceRoot .navActive small {
+    color: #63685e;
+    background: transparent;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .workspaceRoot .topicHeading {
+    color: #63685e;
+    border-color: #dfe1d9;
+    padding-top: 20px;
+    margin-top: 24px;
+    letter-spacing: 0;
+    font-size: 12px;
+  }
+
+  .workspaceRoot .topicList > button {
+    min-height: 36px;
+    color: #555b50;
+    font-size: 13px;
+    border-radius: 6px;
+  }
+
+  .workspaceRoot .topicList > button:hover,
+  .workspaceRoot .topicList .topicActive {
+    background: #e5e8df !important;
+    color: #262a25 !important;
+  }
+
+  .workspaceRoot .topicList small {
+    color: #63685e;
+  }
+  .workspaceRoot .sidebar .iconButton,
+  .workspaceRoot .sidebarOpen .iconButton {
+    color: #555b50 !important;
+  }
+  .workspaceRoot .sidebarSpacer + button {
+    border-color: #dfe1d9;
+  }
+  .workspaceRoot .sidebar button:focus-visible,
+  .workspaceRoot .sidebarOpen button:focus-visible {
+    outline-color: #4d5968;
+  }
+
+  .workspaceRoot .topbar {
+    height: var(--research-header-height);
+    padding-inline: 28px;
+    background: #fafaf7;
+    border-color: #dfe1d9;
+    gap: 16px;
+  }
+  .workspaceRoot .topbarTitle {
+    font-size: 14px;
+    letter-spacing: 0;
+  }
+  .workspaceRoot .globalSearch {
+    height: 34px;
+    background: #ffffff;
+    border-color: #d9ddd2;
+    border-radius: 6px;
+  }
+  .workspaceRoot .globalSearch input,
+  .workspaceRoot .globalSearch kbd {
+    color: #63685e;
+  }
+  .workspaceRoot .profileButton {
+    color: #555b50 !important;
+  }
+  .workspaceRoot .researchBadge {
+    color: #63685e;
+  }
+  .workspaceRoot .mainContent {
+    padding: 26px 28px;
+  }
+
+  .workspaceRoot .welcomeHeading,
+  .workspaceRoot .pageHeading {
+    min-height: 40px;
+    border: 0;
+    padding-block: 0;
+    margin-bottom: 20px;
+    gap: 16px;
+  }
+  .workspaceRoot .welcomeHeading h1,
+  .workspaceRoot .pageHeading h1 {
+    font-size: 28px;
+    line-height: 1.35;
+    font-weight: 600;
+    letter-spacing: 0;
+  }
+  .workspaceRoot .welcomeHeading h1 span,
+  .workspaceRoot .pageHeading h1 span {
+    color: #63685e;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+  }
+  .workspaceRoot .textButton {
+    color: #555b50 !important;
+  }
+  .workspaceRoot .primaryButton,
+  .workspaceRoot .secondaryButton {
+    min-height: 36px;
+    padding: 7px 14px;
+    border-radius: 6px;
+    letter-spacing: 0;
+  }
+  .workspaceRoot .primaryButton,
+  .workspaceRoot .primaryButton:hover {
+    background: #25272b;
+    border-color: #25272b;
+  }
+  .workspaceRoot .filterToolbar {
+    gap: 16px;
+    margin-bottom: 12px;
+  }
+  .workspaceRoot .filterTabs {
+    gap: 4px;
+  }
+  .workspaceRoot .filterTabs > button {
+    min-height: 36px;
+    padding: 7px 12px;
+    border-radius: 6px;
+    color: #63685e;
+  }
+  .workspaceRoot .filterTabs > .filterActive {
+    background: #e5e8df;
+    color: #262a25;
+  }
+  .workspaceRoot .filterActive > span {
+    color: #555b50;
+  }
+  .workspaceRoot .fieldWithIcon,
+  .workspaceRoot .libraryFilters select,
+  .workspaceRoot .layoutSwitch {
+    border-radius: 6px;
+  }
+  .workspaceRoot .fieldWithIcon,
+  .workspaceRoot .libraryFilters select {
+    min-height: 36px;
+  }
+
+  .workspaceRoot .paperGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    align-items: stretch;
+  }
+  .workspaceRoot .paperCard {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid #dfe1d9;
+    border-radius: 8px;
+    background: #fff;
+  }
+  .workspaceRoot .paperCard:hover {
+    border-color: #9da78e;
+    transform: none;
+  }
+  .workspaceRoot .paperGrid .paperMain {
+    flex: 1;
+  }
+  .workspaceRoot .paperContent h3 {
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.5;
+    min-height: 0;
+    margin-block: 9px;
+    letter-spacing: 0;
+  }
+  .workspaceRoot .paperAuthors {
+    color: #63685e;
+    font-size: 12px;
+  }
+  .workspaceRoot .paperCard > footer {
+    margin: 0 18px;
+    padding: 10px 0;
+    min-height: 44px;
+    gap: 12px;
+    font-size: 12px;
+    color: #63685e;
+    border-color: #eef0e9;
+    font-variant-numeric: tabular-nums;
+  }
+  .workspaceRoot .paperCard > footer button:first-child {
+    color: #555b50 !important;
+  }
+  .workspaceRoot .paperTopic,
+  .workspaceRoot .paperTags > span {
+    background: #f0f2eb;
+    color: #63685e;
+  }
+  .workspaceRoot .unreadTag {
+    color: #63685e;
+  }
+  .workspaceRoot .paperList .paperContent h3 {
+    min-height: 0;
+    font-size: 17px;
+  }
+  .workspaceRoot .notesList {
+    background: #f5f6f1;
+  }
+  .workspaceRoot .noteItem h3,
+  .workspaceRoot .noteItemActive h3 {
+    font-size: 15px;
+    line-height: 1.55;
+  }
+  .workspaceRoot .noteTitleInput {
+    color: var(--ink);
+    font-size: 25px !important;
+  }
+  .workspaceRoot .noteBodyInput,
+  .workspaceRoot .notePreview {
+    color: #30372c;
+    font-size: 15px !important;
+    line-height: 1.9;
+  }
+  .workspaceRoot .editorInner {
+    padding: 24px 32px;
+  }
+  .workspaceRoot .mutedSmall {
+    color: #63685e;
+  }
+  .workspaceRoot input::placeholder,
+  .workspaceRoot textarea::placeholder {
+    color: #6a7162;
+    opacity: 1;
+  }
+
+  .workspaceRoot .paperCardMeta {
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 0;
+  }
+  .workspaceRoot .paperAuthors {
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  .workspaceRoot .paperTags {
+    min-height: 0;
+    margin-top: 9px;
+  }
+  .workspaceRoot .readingTag {
+    background: #eaf0e1;
+    color: #4d623a;
+  }
+  .workspaceRoot .fieldWithIcon,
+  .workspaceRoot .libraryFilters select,
+  .workspaceRoot .layoutSwitch {
+    border-color: #d9ddd2;
+    background: #fff;
+  }
+  .workspaceRoot .secondaryButton {
+    border-color: #cfd5c7;
+    background: #fff;
+    color: #343a30 !important;
+  }
+  .workspaceRoot .secondaryButton:hover {
+    border-color: #818b74;
+    background: #f5f7f0;
+  }
+  .workspaceRoot .notesLayout {
+    border-color: var(--line);
+    border-radius: 8px;
+  }
+  .workspaceRoot .notesList,
+  .workspaceRoot .notesListHeader {
+    border-color: var(--line);
+  }
+  .workspaceRoot .noteItem,
+  .workspaceRoot .noteItemActive {
+    border-radius: 6px;
+  }
+  .workspaceRoot .noteItemActive {
+    background: #fff;
+    border-color: #cbd2c1;
+    border-left-color: #343a30;
+  }
+  .workspaceRoot .noteItem p,
+  .workspaceRoot .noteItemActive p {
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.65;
+  }
+  .workspaceRoot .editorToolbar,
+  .workspaceRoot .editorFooter {
+    border-color: #e6e9e0;
+    background: #fdfefa;
+  }
+  .workspaceRoot .settingsGrid {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    max-width: 1100px;
+  }
+  .workspaceRoot .settingsCard {
+    display: grid;
+    grid-template-columns: minmax(180px, 0.8fr) minmax(0, 2fr);
+    gap: 32px;
+    padding: 24px 0;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    background: transparent;
+  }
+  .workspaceRoot .settingsCard:first-child {
+    padding-top: 0;
+  }
+  .workspaceRoot .settingsCard > .panelHeading {
+    align-items: flex-start;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 12px;
+    padding: 12px 0;
+    border: 0;
+  }
+  .workspaceRoot .settingsCard h3 {
+    color: var(--ink);
+    font-size: 16px;
+  }
+  .workspaceRoot .settingsBody {
+    padding: 20px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+  }
+  .workspaceRoot .settingsBody dl > div,
+  .workspaceRoot .settingsBody .formLabel {
+    font-size: 14px;
+  }
+  .workspaceRoot .settingsBody dt {
+    color: var(--muted);
+  }
+  .workspaceRoot .settingsBody dd {
+    color: var(--ink);
+  }
+  .workspaceRoot .settingsBody .formLabel > input {
+    min-height: 40px;
+    border-color: #cfd5c7;
+    border-radius: 6px;
+  }
+  .workspaceRoot .settingsBody .softInfo {
+    border: 0;
+    border-radius: 6px;
+    background: #f3f5ee;
+    color: #5b6352;
+    font-size: 13px;
+  }
+  .workspaceRoot .taskPanel {
+    border-color: var(--line);
+    border-radius: 8px;
+    background: #fff;
+  }
+  .workspaceRoot .taskRow {
+    min-height: 70px;
+    border-color: #eef0e9;
+  }
+  .workspaceRoot .taskRow > div > strong {
+    color: var(--ink);
+    font-size: 14px;
+  }
+  .workspaceRoot .taskRow > div > p {
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .workspaceRoot[data-reading="true"] .readerSidebar {
+    border-color: var(--line);
+    background: #fff;
+  }
+  .workspaceRoot[data-reading="true"] .readerTabs {
+    border-color: var(--line);
+    background: #fafbf7;
+  }
+  .workspaceRoot[data-reading="true"] .answerBody,
+  .workspaceRoot[data-reading="true"] .readerNotePreview {
+    color: #30372c;
+    line-height: 1.8;
+  }
+  .workspaceRoot[data-reading="true"] .resultIdentity {
+    margin-bottom: 12px;
+  }
+  .workspaceRoot[data-reading="true"] .assistantAvatar {
+    border: 0;
+    background: transparent;
+    color: #596148;
+  }
+  .workspaceRoot[data-reading="true"] .aiComposer {
+    border-color: var(--line);
+    background: #fafbf7;
+  }
+  .workspaceRoot[data-reading="true"] .aiComposer textarea {
+    border-color: #d7ddce;
+    border-radius: 6px;
+    background: #fff;
+    color: var(--ink);
+  }
+  .workspaceRoot[data-reading="true"] .sendButton {
+    width: 34px;
+    height: 32px;
+    border-radius: 6px;
+    background: #343a30;
+    color: #fff !important;
+  }
+  .workspaceRoot button:focus-visible,
+  .workspaceRoot a:focus-visible {
+    outline: 2px solid #596148;
+    outline-offset: 3px;
+  }
+  .workspaceRoot input:focus,
+  .workspaceRoot textarea:focus,
+  .workspaceRoot select:focus {
+    border-color: #818b74;
+    box-shadow: none;
+  }
+
+  .workspaceRoot[data-reading="true"] {
+    --research-header-height: 48px;
+  }
+  .workspaceRoot[data-reading="true"] .topbar {
+    padding-inline: 12px;
+    gap: 10px;
+  }
+  .workspaceRoot[data-reading="true"] .readerTabs > .readerTabActive {
+    color: #262a25;
+    border-bottom-color: #262a25;
+  }
+}
+
+@media screen and (min-width: 1800px) {
+  .workspaceRoot .paperGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media screen and (max-width: 1100px) {
+  .workspaceRoot .mainContent {
+    padding: 24px;
+  }
+  .workspaceRoot .topbar {
+    padding-inline: 20px;
+  }
+}
+
+@media screen and (max-width: 750px) {
+  .workspaceRoot:not(.coverRoot) {
+    --research-header-height: 52px;
+  }
+  .workspaceRoot .mainContent {
+    padding: 20px 16px;
+  }
+  .workspaceRoot .topbar {
+    padding-inline: 12px;
+    gap: 8px;
+  }
+  .workspaceRoot .sidebarOpen {
+    width: 260px;
+    padding-top: 20px;
+  }
+  .workspaceRoot .sidebarOpen .navItem,
+  .workspaceRoot .sidebarOpen .navActive,
+  .workspaceRoot .topicList > button {
+    min-height: 44px;
+  }
+  .workspaceRoot .welcomeHeading h1,
+  .workspaceRoot .pageHeading h1 {
+    font-size: 24px;
+  }
+  .workspaceRoot .libraryPage .welcomeHeading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 12px 10px;
+    margin-bottom: 20px;
+    align-items: center;
+  }
+  .workspaceRoot .libraryPage .welcomeHeading h1 {
+    grid-column: 1 / 3;
+    grid-row: 1;
+  }
+  .workspaceRoot .libraryPage .welcomeHeading .actionRow {
+    display: contents;
+  }
+  .workspaceRoot .libraryPage .welcomeHeading .primaryButton {
+    grid-column: 3;
+    grid-row: 1;
+    padding-inline: 12px;
+  }
+  .workspaceRoot .libraryPage .welcomeHeading .textButton {
+    grid-row: 2;
+    justify-self: start;
+  }
+  .workspaceRoot .libraryPage .welcomeHeading .layoutSwitch {
+    grid-column: 3;
+    grid-row: 2;
+  }
+  .workspaceRoot .primaryButton,
+  .workspaceRoot .secondaryButton,
+  .workspaceRoot .filterTabs > button,
+  .workspaceRoot .libraryFilters select,
+  .workspaceRoot .fieldWithIcon,
+  .workspaceRoot .textButton {
+    min-height: 44px;
+  }
+  .workspaceRoot .filterToolbar {
+    gap: 12px;
+  }
+  .workspaceRoot .filterTabs {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .workspaceRoot .filterTabs > button {
+    padding-inline: 9px;
+  }
+  .workspaceRoot .paperGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .workspaceRoot .paperContent h3 {
+    font-size: 17px;
+  }
+  .workspaceRoot .settingsCard {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    padding-block: 18px;
+  }
+  .workspaceRoot .settingsBody {
+    padding: 16px;
+  }
+  .workspaceRoot .paperCard > footer {
+    min-height: 48px;
+  }
+  .workspaceRoot .editorInner {
+    padding: 20px 16px;
+  }
+  .workspaceRoot .noteTitleInput {
+    font-size: 23px !important;
+  }
+  .workspaceRoot[data-reading="true"] {
+    --research-header-height: 48px;
+  }
+  .workspaceRoot[data-reading="true"] .topbar {
+    padding-inline: 8px;
+    gap: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspaceRoot .paperCard {
+    transition: none;
+  }
+}

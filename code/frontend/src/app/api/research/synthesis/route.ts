@@ -1,3 +1,4 @@
+import { replaceSensitive } from "@/lib/research/question-policy";
 import { z } from "zod";
 import { withAccount } from "@/lib/research/account/session";
 import { readResearchJson } from "@/lib/research/request-body";
@@ -41,6 +42,12 @@ export async function POST(request: Request) {
       if (!input.success)
         return reply({ error: "请填写 1–160 字的问题并检查选中的文献。" }, 400);
       const { query, paperIds } = input.data;
+      // Local topical search is not a model request. Only guard private values.
+      if (replaceSensitive(query))
+        return reply(
+          { error: "检索词可能含个人信息或密钥，请去掉后再检索。" },
+          422,
+        );
       const requested = paperIds && new Set(paperIds);
       const papers = (await activeWorkspace()).papers.filter(
         (paper) => !paper.trashedAt && (!requested || requested.has(paper.id)),

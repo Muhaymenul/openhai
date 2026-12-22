@@ -28,6 +28,8 @@ export function ReaderSidebarTabs({
   return (
     <div className={styles.readerTabs}>
       <button
+        data-reader-assistant
+        aria-pressed={tab === "ai"}
         className={tab === "ai" ? styles.readerTabActive : ""}
         onClick={() => onTab("ai")}
       >
@@ -35,6 +37,7 @@ export function ReaderSidebarTabs({
         阅读助手
       </button>
       <button
+        aria-pressed={tab === "notes"}
         className={tab === "notes" ? styles.readerTabActive : ""}
         onClick={() => onTab("notes")}
       >
@@ -42,6 +45,7 @@ export function ReaderSidebarTabs({
         笔记<span>{notes}</span>
       </button>
       <button
+        aria-pressed={tab === "annotations"}
         className={tab === "annotations" ? styles.readerTabActive : ""}
         onClick={() => onTab("annotations")}
       >

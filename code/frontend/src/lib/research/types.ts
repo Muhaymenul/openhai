@@ -137,7 +137,36 @@ export interface ResearchGraph {
   edges: GraphEdge[];
   version: number;
 }
+export type CardVerdict =
+  "supported" | "partial" | "contradicted" | "insufficient";
+export interface CardReviewItem {
+  index: number;
+  originalPage?: number;
+  page: number;
+  heading: string;
+  claim: string;
+  verdict: CardVerdict;
+  reason: string;
+}
+export interface CardReview {
+  status: "completed" | "unavailable";
+  items: CardReviewItem[];
+}
 export interface ResearchRun {
+  /** Only the digest of the selected input is stored while the quiz is pending. */
+  quizSnapshot?: string;
+  /** Server-verified sources in the order of the rendered quiz questions. */
+  quizEvidence?: SourceRef[];
+  cardReviewing?: boolean;
+  /** Present only after the server matched the title and each page quote. */
+  /** Digest of this exact edition and the page excerpts submitted for review. */
+  paperSnapshot?: string;
+  cardEvidence?: {
+    version?: 3;
+    title: string;
+    quotes: number;
+    review?: CardReview;
+  };
   memoryContext?: {
     projectId?: string;
     projectTitle?: string;
@@ -154,6 +183,8 @@ export interface ResearchRun {
   answerStyle?: AnswerStyle;
   referenceConceptIds?: string[];
   referenceConcepts?: { id: string; title: string; version: number }[];
+  /** Documents and page numbers available to a pending prose answer. */
+  answerPageScope?: { paperId: string; pages: number[] }[];
   contextSummary?: { pages: number[]; characters: number; truncated: boolean };
   learning?: import("./learning-types").LearningRequest;
   selection?: ResearchSelection;

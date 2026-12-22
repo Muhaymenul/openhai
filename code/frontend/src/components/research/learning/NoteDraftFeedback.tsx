@@ -61,9 +61,11 @@ export function NoteDraftStatus({ editor }: { editor: NoteEditorController }) {
 export function NoteDraftFeedback({
   editor,
   onSaveCopy,
+  onRetrySave,
 }: {
   editor: NoteEditorController;
   onSaveCopy(): void;
+  onRetrySave(confirmed: boolean): void;
 }) {
   return (
     <>
@@ -106,6 +108,15 @@ export function NoteDraftFeedback({
         <p className={styles.error} role="alert">
           {editor.error}
           {editor.blocked && <button onClick={editor.retry}>重新读取</button>}
+          {editor.retryConfirmed !== null && !editor.server && (
+            <button
+              type="button"
+              onClick={() => onRetrySave(!!editor.retryConfirmed)}
+              disabled={editor.busy}
+            >
+              {editor.retryConfirmed ? "重试确认入库" : "重试保存"}
+            </button>
+          )}
         </p>
       )}
     </>

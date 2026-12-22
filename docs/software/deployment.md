@@ -2,9 +2,11 @@
 
 [返回首页](../../README.md) · [课堂快速上手](classroom.md) · [架构](architecture.md) · [验收](../../tests/reports/验收报告.md)
 
-## 1　选择安装方式
+## 自主注册与管理控制台
 
-需要双击启动或离线部署，请[下载含镜像的完整 ZIP](https://github.com/Muhaymenul/openhai/releases/download/v0.2.0/OpenHai-Web-v0.2.0.zip) 并完整解压。GitHub 源码快照请直接按第 3 节构建。
+新建班级测试站请先看[公开测试版部署、备份与恢复](public-test.md)。Windows 双击「启动公开测试版.cmd」。Linux 在独立空目录部署全包，运行 `sudo python3 -B deploy/trial.py public`。该模式使用独立的 `openhai-trial` 项目名和管理员账号。**下文的小组口令、旧资料认领及更换恢复项目名仅适用于原版。**
+
+## 1　原版的安装方式
 
 | 情况 | 首次运行 | 配置和数据 |
 | --- | --- | --- |
@@ -19,7 +21,7 @@
 
 持有网关口令的人可以注册。请仅向获准测试的组员分发网址和小组凭据，勿将密码写入链接。个人会话有效期 12 小时。请先保存笔记与作答，再从个人账户退出。退出会影响同一浏览器的其他标签页并清理未提交草稿。浏览器还可能记住网关凭据，公用电脑请使用独立的隐私窗口，用完关闭全部隐私窗口。成员共用主机和服务容量，部署方仍有权维护数据卷与备份。
 
-## 2　首次部署到公网
+## 2　原版首次部署到公网
 
 1. 在专用服务器新建仅管理员可写的本地目录，例如 `/opt/openhai`。复制干净发行包，保留 `images` 和 `examples`。不要把 Windows 的 `.env`、`config`、旧数据库、私有论文或 API Key 混入新包。生产目录应使用支持 Linux 权限的本地磁盘。
 2. 将真实域名解析到服务器，获得与域名匹配的 PEM 格式完整证书链、未加密的私钥。限制私钥文件权限。对外业务入口只开放 443，维护端口限管理员。不要暴露 3000、5432、17437、Docker 控制端口。不要使用应用目录作为静态网站目录。研究服务保持默认的账号校验，禁止在公网实例中启用 `RESEARCH_ALLOW_UNSCOPED=1`。
@@ -89,6 +91,19 @@ docker tag "$pg" openhai15/postgres:18
 docker build -t openhai15/web:release code/frontend
 docker build -f code/backend/Dockerfile -t openhai15/engine:release code
 docker build -f deploy/gateway.Dockerfile -t openhai15/gateway:release deploy
+```
+
+构建完成后，选择一种启动方式。公开测试版首次启动使用独立的空配置目录和数据卷，已有实例先按[备份与恢复](public-test.md#备份和恢复)操作。使用离线包启动过的实例请继续使用配套的新镜像归档升级。
+
+| 使用场景 | 在仓库根目录执行 |
+| --- | --- |
+| 公开测试版本机预览 | `python3 -B deploy/trial.py preview`，Windows 可双击「启动公开测试版.cmd」 |
+| 公开测试版 Linux 服务器 | `sudo python3 -B deploy/trial.py public`，按[部署步骤](public-test.md#放到服务器上)设置证书和管理员 |
+| 停止公开测试版并保留数据 | 用与启动相同的权限执行 `python3 -B deploy/trial.py stop` |
+
+若需使用带小组口令的原版，在空目录准备上述源码和镜像后执行以下命令。
+
+```sh
 sudo python3 -B deploy/setup.py init --public --host read.example.org \
   --cert /etc/letsencrypt/live/read.example.org/fullchain.pem \
   --key /etc/letsencrypt/live/read.example.org/privkey.pem
@@ -184,4 +199,3 @@ sudo docker compose -p openhai-restored up -d --no-build --wait
 | 启动后文献库为空 | 先确认登录的是原个人账户。升级前的旧资料由 `owner` 接管。再核对 Docker 上下文、项目名、三个卷与备份日期，先不要重新初始化或删除旧卷 |
 | 恢复后个人工作区不可用 | 核对原 `.env`、数据库连接与个人密钥配置是否匹配。若只有个别成员的密钥失效，请在个人账户中移除或重新填写 |
 | 网关口令或上游密钥泄露 | 先限制访问。小组口令可用 `openssl passwd -6` 交互生成新摘要，替换 `config/auth/users` 中对应用户冒号后的值，保留原权限并重建网关。个人密码独立。上游密钥到提供商撤销后再更新 |
-

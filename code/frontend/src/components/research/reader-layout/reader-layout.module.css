@@ -77,10 +77,52 @@
 .rowGrip {
   display: none;
 }
-@media (max-width: 750px) {
+.paneControls {
+  display: none;
+}
+@media screen and (max-width: 750px) {
+  .paneControls {
+    display: flex;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    flex: 0 0 42px;
+    gap: 4px;
+    padding: 3px 8px;
+    background: #f5f5f1;
+    border-bottom: 1px solid #dfe1d9;
+  }
+  .paneControls button {
+    flex: 1;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #343a30;
+    font-size: 14px;
+  }
+  .paneControls button[aria-pressed="true"] {
+    background: #343a30;
+    color: #fff;
+    font-weight: 600;
+  }
+  .layout.layout:not([data-mobile-pane="split"]) {
+    position: relative;
+    height: max(360px, calc(100dvh - 90px));
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .layout.layout:not([data-mobile-pane="split"]) > .rail,
+  .layout.layout[data-mobile-pane="paper"] > aside {
+    display: none;
+  }
+  .layout.layout[data-mobile-pane="assistant"] > section {
+    position: absolute;
+    inset: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
   .layout.layout {
     flex: none;
-    height: max(640px, calc(100dvh - 48px));
+    height: max(640px, calc(100dvh - 90px));
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, var(--pdf-height)) 28px minmax(0, 1fr);
   }

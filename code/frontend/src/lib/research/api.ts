@@ -1,4 +1,7 @@
+import { ResearchGuardError } from "../paperflow/transport";
+import { questionPolicy } from "./question-policy";
 import { z } from "zod";
+import { deleteReaderHistory } from "./discussion/delete-history";
 import fs from "node:fs";
 import path from "node:path";
 import {
@@ -34,6 +37,7 @@ import {
 import {
   annotationMutationSchema,
   annotationSchema,
+  deleteRecordSchema,
   graphActionSchema,
   idSchema,
   knowledgeSchema,
@@ -53,6 +57,7 @@ import {
   saveNativeComment,
   saveResearchPdf,
 } from "./pdf";
+import { deleteNote } from "./note-delete";
 import { mutateAnnotation } from "./annotation-mutations";
 import { readResearchComments } from "./comment-view";
 import {
@@ -64,8 +69,14 @@ import {
   suggestGraph,
 } from "./graph";
 import { readResearchJson as body } from "./request-body";
-import { MAX_PDF_BYTES } from "../pdf-limits";
+import {
+  boundedPdfBody,
+  checkPdfSize,
+  pdfLimits,
+  PdfQuotaError,
+} from "./account/quota";
 import { researchCoverResponse } from "./cover";
+import { runProgressResponse } from "./run-progress";
 import { prepareLearningInput } from "./learning-input";
 import { prepareQuestionInput } from "./discussion/input";
 import { effectiveAnswerStyle } from "./discussion/context";
@@ -213,9 +224,12 @@ export async function handleResearchRequest(
         .filter((name) => name.toLowerCase().endsWith(".pdf"))
         .slice(0, 10);
       const papers = [];
+      const limits = await pdfLimits();
       for (const filename of files) {
         const full = path.join(dir, filename);
-        if (!fs.lstatSync(full).isFile()) continue;
+        const stat = fs.lstatSync(full);
+        if (!stat.isFile()) continue;
+        checkPdfSize(stat.size, limits);
         const bytes = new Uint8Array(fs.readFileSync(full));
         const parsed = await parsePdf(bytes);
         papers.push(
@@ -233,18 +247,18 @@ export async function handleResearchRequest(
       if (method === "GET")
         return json({ papers: (await activeWorkspace()).papers });
       if (method === "POST") {
-        const length = Number(request.headers.get("content-length"));
-        if (length > MAX_PDF_BYTES + 5 * 1024 * 1024)
-          throw new ResearchError("上传内容过大，PDF 上限为 100 MB", 413);
-        const form = await request.formData();
+        const limits = await pdfLimits();
+        const form = await boundedPdfBody(request, limits, true)
+          .formData()
+          .catch((error: unknown) => {
+            if (error instanceof PdfQuotaError) throw error;
+            throw new ResearchError("请上传有效的 PDF 文件。");
+          });
         const parsed = z
           .object({
             file: z
               .instanceof(File)
-              .refine(
-                (f) => f.size > 0 && f.size <= MAX_PDF_BYTES,
-                "PDF大小应在1字节至100MB之间",
-              ),
+              .refine((f) => f.size > 0, "PDF 文件不能为空"),
             title: z.string().trim().max(500).optional(),
             topic: z.string().trim().max(500).optional(),
             tags: z.string().max(3000).optional(),
@@ -255,6 +269,7 @@ export async function handleResearchRequest(
             topic: form.get("topic") || undefined,
             tags: form.get("tags") || undefined,
           });
+        checkPdfSize(parsed.file.size, limits);
         const bytes = new Uint8Array(await parsed.file.arrayBuffer());
         const extracted = await parsePdf(bytes);
         const knownIds = new Set(
@@ -387,6 +402,11 @@ export async function handleResearchRequest(
         );
       if (id) {
         idSchema.parse(id);
+        if (method === "DELETE" && segments.length === 2) {
+          const { version } = deleteRecordSchema.parse(await body(request));
+          await deleteNote(id, version);
+          return json({ deleted: true });
+        }
         const state = await readWorkspace();
         const note = state.notes.find((n) => n.id === id);
         if (!note) throw new ResearchError("笔记不存在", 404);
@@ -503,6 +523,13 @@ export async function handleResearchRequest(
         );
       }
     }
+    if (area === "runs" && !id && method === "DELETE") {
+      const input = z
+        .object({ paperId: idSchema, runId: idSchema.optional() })
+        .strict()
+        .parse(await body(request));
+      return json(await deleteReaderHistory(input.paperId, input.runId));
+    }
     if (area === "runs" || area === "tasks" || area === "history") {
       if (!id && method === "GET") {
         const paperId = url.searchParams.get("paperId") || undefined;
@@ -515,6 +542,12 @@ export async function handleResearchRequest(
       }
       if (!id && method === "POST") {
         const input = runSchema.parse(await body(request));
+        for (const question of [input.question, input.learning?.reflection]) {
+          if (question === undefined) continue;
+          const check = questionPolicy(question, input.selection);
+          if (check.blocked)
+            throw new ResearchError(check.title + "。" + check.message, 422);
+        }
         if (
           input.sourcePaperIds &&
           (input.mode !== "ask" ||
@@ -524,7 +557,11 @@ export async function handleResearchRequest(
         const run = await withPaperLifecycle(async () => {
           const context = await researchContext(
             input.paperId,
-            input.mode === "graph" ? undefined : input.question,
+            input.mode === "graph" ||
+              input.mode === "card" ||
+              input.mode === "analyze"
+              ? undefined
+              : input.question,
             input.learning ? [input.paperId] : input.sourcePaperIds,
           );
           if (input.selection && input.selection.page > context.paper.pageCount)
@@ -564,17 +601,17 @@ export async function handleResearchRequest(
       }
       if (id) {
         idSchema.parse(id);
-        const local = (await getResearchHistory(undefined, false)).find(
-          (run) => run.id === id,
+        // Authorize one stored task before contacting the provider. Reading
+        // every historical answer at each progress check grows with the library.
+        const local = await getResearchRun(id, false);
+        const workspace = await readWorkspace();
+        paperById(local.paperId, workspace);
+        const visibleIds = new Set(
+          workspace.papers
+            .filter((paper) => !paper.trashedAt)
+            .map((paper) => paper.id),
         );
-        if (!local) throw new ResearchError("分析记录不存在", 404);
-        await paperById(local.paperId);
-        if (
-          !visibleRun(
-            local,
-            new Set((await activeWorkspace()).papers.map((paper) => paper.id)),
-          )
-        )
+        if (!visibleRun(local, visibleIds))
           throw new ResearchError(
             "分析来源论文已移入回收站，请先恢复后再查看",
             410,
@@ -597,6 +634,11 @@ export async function handleResearchRequest(
         if (method === "GET") {
           const run = await getResearchRun(id);
           await applyGraphRun(run);
+          if (area === "runs" && url.searchParams.get("progress") === "1")
+            return runProgressResponse(
+              run,
+              request.headers.get("if-none-match"),
+            );
           return json({ run });
         }
         if (method === "POST" && (!detail || detail === "cancel")) {
@@ -648,6 +690,8 @@ export async function handleResearchRequest(
     }
     throw new ResearchError("此研究接口不存在或不支持该操作", 404);
   } catch (error) {
+    if (error instanceof ResearchGuardError)
+      return json({ error: error.message }, 422);
     if (error instanceof z.ZodError)
       return json(
         {
@@ -669,7 +713,7 @@ export async function handleResearchRequest(
       return json({ error: error.message }, 422);
     if (error instanceof PdfCommentError)
       return json({ error: error.message }, 422);
-    if (error instanceof PdfTooLargeError)
+    if (error instanceof PdfTooLargeError || error instanceof PdfQuotaError)
       return json({ error: error.message }, 413);
     if (error instanceof Error && "code" in error && error.code === "ENOENT")
       return json({ error: "记录或文件不存在" }, 404);

@@ -15,7 +15,7 @@ import type {
 import type { LearningRequest } from "@/lib/research/learning-types";
 import { learningTitle } from "@/lib/research/learning-types";
 import { isRunActive, runLabels } from "../api";
-import { responseSources, type ResearchProposal } from "../reader-context";
+import { answerSources, type ResearchProposal } from "../reader-context";
 import { ProposalCards } from "../proposals/ProposalCards";
 import { SourceChips } from "../ResearchUi";
 import { RememberButton } from "../memory/RememberButton";
@@ -23,13 +23,17 @@ import { ExplanationActions } from "../learning/ExplanationActions";
 import { parseReviewMarkdown } from "../learning/review-actions";
 import { studyLabel } from "../study/frameworks";
 import { StudyMarkdown } from "../study/StudyMarkdown";
+import { ArchivedReport, CardReviewPanel } from "./CardReviewPanel";
+import { currentReport, isPaperReport, reportAction } from "./paper-report";
 import { ReaderRunOverview } from "../study/ReaderRunOverview";
 import { useRef, useState } from "react";
 import { discussionNote } from "./discussion/discussion-note";
 import { excerptNoteOrigin } from "../learning/note-drafts";
 import styles from "../styles";
+import { AnswerNotice } from "./QuestionNotice";
+import { readerError } from "./reader-actions";
 export function ReaderAnswer({
-  run,
+  run: incoming,
   paper,
   papers,
   currentRevision,
@@ -44,6 +48,7 @@ export function ReaderAnswer({
   onComment: prepareComment,
   onExplain,
   onOpenSource,
+  onSettings,
   onUseSources,
 }: {
   run: ResearchRun;
@@ -70,6 +75,7 @@ export function ReaderAnswer({
     selection?: ResearchSelection,
   ): Promise<boolean>;
   onOpenSource(source: SourceRef): void;
+  onSettings(): void;
   onUseSources(): void;
 }) {
   const answerRoot = useRef<HTMLDivElement>(null);
@@ -77,6 +83,24 @@ export function ReaderAnswer({
     runId: string;
     text: string;
   } | null>(null);
+  if (incoming.paperId !== paper.id) return null;
+  const report = isPaperReport(incoming.mode);
+  if (
+    report &&
+    incoming.status === "completed" &&
+    !currentReport(incoming, paper.id, currentRevision)
+  )
+    return <ArchivedReport key={incoming.id} run={incoming} />;
+  // Streaming content, pending actions and rejected payloads cannot serve
+  // as verified report text, even for tasks resumed after a page reload.
+  const run: ResearchRun = report
+    ? {
+        ...incoming,
+        answer: incoming.status === "completed" ? incoming.answer : "",
+        permissions: [],
+        proposals: [],
+      }
+    : incoming;
   const selectedAnswer = excerpt?.runId === run.id ? excerpt.text : "";
   function saveDiscussion(answer = run.answer, excerptOnly = false) {
     const draft = discussionNote(run, paper, answer);
@@ -88,12 +112,7 @@ export function ReaderAnswer({
       excerptOnly ? excerptNoteOrigin(run.id, answer) : undefined,
     );
   }
-  const sources = run.answer
-    ? responseSources(run.answer, {
-        ...paper,
-        contentRevision: run.contentRevision ?? paper.contentRevision,
-      })
-    : [];
+  const sources = run.answer ? answerSources(run, paper) : [];
   return (
     <>
       {run && (
@@ -112,6 +131,7 @@ export function ReaderAnswer({
             </span>
             <strong>阅读助手</strong>
             <span
+              role="status"
               className={
                 isRunActive(run) ? styles.runningTag : styles.mutedSmall
               }
@@ -122,6 +142,21 @@ export function ReaderAnswer({
               {runLabels[run.status]}
             </span>
           </div>
+          {run.mode === "ask" && !run.learning && (
+            <AnswerNotice
+              question={run.question}
+              completed={run.status === "completed"}
+              hasSources={!!sources.length}
+            />
+          )}
+          {run.contentRevision === currentRevision &&
+            run.paperId === paper.id && (
+              <CardReviewPanel
+                key={run.id}
+                run={run}
+                onOpenSource={onOpenSource}
+              />
+            )}
           {(run.permissions ?? []).map((request) => (
             <div className={styles.permissionCard} key={request.toolUseId}>
               <strong>
@@ -164,7 +199,9 @@ export function ReaderAnswer({
               {isRunActive(run)
                 ? "正在依据所选材料准备题目…"
                 : run.status === "completed"
-                  ? "题目已就绪，进入复习后逐题作答。"
+                  ? run.quizEvidence?.length
+                    ? (run.agents?.[2]?.output ?? "题目已就绪。查看答案时可对照所选材料的摘录。")
+                    : "这次出题缺少逐题依据，请重新生成。"
                   : "本次出题未完成，可重新生成。"}
             </p>
           ) : run.answer ? (
@@ -189,23 +226,54 @@ export function ReaderAnswer({
               <StudyMarkdown content={run.answer} highlightCode={!active} />
             </div>
           ) : (
-            <div className={styles.thinking}>
-              <LoaderCircle size={17} className={styles.spin} />
-              <span>
-                {isRunActive(run)
-                  ? "正在阅读原文、整理依据…"
-                  : run.error || "这次任务没有生成回答。"}
-              </span>
+            !run.error && (
+              <div className={styles.thinking}>
+                {isRunActive(run) && (
+                  <LoaderCircle size={17} className={styles.spin} />
+                )}
+                <span>
+                  {isRunActive(run)
+                    ? report
+                      ? run.cardReviewing
+                        ? "正在逐条核验观点与引文的一致性…"
+                        : "正在阅读当前论文，整理并核对引文…"
+                      : "正在阅读原文、整理依据…"
+                    : run.status === "cancelled"
+                      ? "已停止生成，可按原问题重试。"
+                      : "这次任务没有生成回答。"}
+                </span>
+              </div>
+            )
+          )}
+          {run.error && run.status !== "cancelled" && (
+            <div role="alert" className={styles.inlineError}>
+              {readerError(run.error)}
             </div>
           )}
-          {run.error && <div className={styles.inlineError}>{run.error}</div>}
+          {(run.status === "failed" || run.status === "interrupted") && (
+            <p className={styles.mutedSmall}>
+              {isPaperReport(run.mode)
+                ? `请在上方点击“${reportAction(run.mode, true)}”。`
+                : "可从上方重试。"}
+              若多次失败，可先选一小段原文提问，或将想法写入笔记。
+            </p>
+          )}
           {connectionWarning && (
-            <div className={styles.softInfo}>{connectionWarning}</div>
+            <div className={styles.softInfo} role="status">
+              {connectionWarning}
+            </div>
           )}
           {!!sources.length && (
-            <div className={styles.answerSources}>
+            <div className={styles.answerSources} data-answer-sources>
               <span>回答中提到的原文页</span>
               <SourceChips sources={sources} onOpen={onOpenSource} />
+              <button
+                type="button"
+                className={styles.skipToQuestion}
+                onClick={onSettings}
+              >
+                转到工作区设置
+              </button>
             </div>
           )}
           {run.status === "completed" &&
@@ -223,7 +291,11 @@ export function ReaderAnswer({
                 <RememberButton
                   paperId={paper.id}
                   text={selectedAnswer || run.answer}
-                  sources={sources}
+                  sources={
+                    report && selectedAnswer
+                      ? answerSources(run, paper, selectedAnswer)
+                      : sources
+                  }
                   runId={run.id}
                 />
               )}
@@ -237,6 +309,7 @@ export function ReaderAnswer({
                 </button>
               )}
               {run.status === "completed" &&
+                (run.learning?.task !== "quiz" || !!run.quizEvidence?.length) &&
                 parseReviewMarkdown(run.answer).length > 0 && (
                   <button
                     className={styles.primaryButton}
@@ -262,8 +335,10 @@ export function ReaderAnswer({
                               ? " · " + studyLabel(run.question)
                               : run.mode === "card"
                                 ? " · 论文卡"
-                                : " · 阅读笔记"),
-                        undefined,
+                                : run.mode === "analyze"
+                                  ? " · 研究方法与证据"
+                                  : " · 阅读笔记"),
+                        report ? sources : undefined,
                         run,
                       )
                 }

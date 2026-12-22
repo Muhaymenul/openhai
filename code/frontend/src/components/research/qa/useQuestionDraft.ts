@@ -1,5 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { questionPolicy } from "@/lib/research/question-policy";
+import { QUESTION_LIMIT } from "./reader-actions";
 import type {
   AnswerStyle,
   ResearchPaper,
@@ -53,14 +55,25 @@ export function useQuestionDraft(
       current.current = next;
       setInput(next);
       try {
-        writeQuestionDraft(
-          window.localStorage,
-          paper.id,
-          paper.contentRevision,
-          next,
+        const paused =
+          next.question.length > QUESTION_LIMIT ||
+          questionPolicy(next.question, next.selection).blocked;
+        if (paused) window.localStorage.removeItem(questionDraftKey(paper.id));
+        else
+          writeQuestionDraft(
+            window.localStorage,
+            paper.id,
+            paper.contentRevision,
+            next,
+          );
+        setAvailable(!paused);
+        setStatus(
+          !next.question.trim()
+            ? ""
+            : paused
+              ? "已暂停暂存，请修改问题"
+              : "已暂存本机",
         );
-        setAvailable(true);
-        setStatus(next.question.trim() ? "已暂存本机" : "");
       } catch {
         setAvailable(false);
         setStatus(next.question.trim() ? "问题尚未暂存" : "");
@@ -175,6 +188,7 @@ export function useQuestionDraft(
   );
   return {
     ...input,
+    replaceInput: update,
     setQuestion,
     setSelection,
     setSourcePaperIds,

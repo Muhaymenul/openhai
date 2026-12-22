@@ -1,6 +1,10 @@
 "use client";
 
-import { researchFetch } from "@/components/research/account/session-fetch";
+import {
+  researchFetch,
+  workspaceSessionTag,
+} from "@/components/research/account/session-fetch";
+import { researchPdfs, readResearchRange } from "@/lib/pdf/research-source";
 import {
   useCallback,
   useEffect,
@@ -610,14 +614,20 @@ export function usePdfDocument({
           { signal: abortController.signal },
         );
 
-        // The document is left to pdf.js so it can stream: awaiting a full
-        // arrayBuffer() here would hold the first page hostage to the last
-        // byte of a 20 MB paper. Only an editable PDF needs the save
-        // version up front, and one byte is enough to read it off the
-        // response headers. GET rather than HEAD, because HEAD applies a
-        // recent-write guard that answers 409 mid-save.
+        // The workspace exposes an authorized HEAD with version and size.
+        // Other editable routes retain their WebDAV recent-write guard.
         let refreshedBytes: Uint8Array | undefined;
-        if (editable && documentGeneration > 0) {
+        let paper: Awaited<ReturnType<typeof researchPdfs.open>> | undefined;
+        if (editable && /^\/api\/research\/papers\/[\w-]+\/pdf$/.test(src)) {
+          paper = await researchPdfs.open(
+            src,
+            workspaceSessionTag(),
+            abortController.signal,
+            researchFetch,
+          );
+          if (disposed) return;
+          etagRef.current = paper.etag;
+        } else if (editable && documentGeneration > 0) {
           // Annotation refreshes need the complete saved PDF for native
           // editing anyway. One response pins bytes and ETag together and
           // avoids many range requests rereading the same local file.
@@ -651,26 +661,54 @@ export function usePdfDocument({
           }
           etagRef.current = etag;
         }
-        // Auto-fetch stays on, so the rest of the file keeps streaming in
-        // the background and `saveDocument()` never stalls waiting for
-        // chunks. Page 1 arrives early because captured PDFs are linearized.
-        // ponytail: two knowingly-unpinned edges. The revision is not pinned
-        // across pdf.js's range requests, so a WebDAV overwrite mid-load can
-        // mix two revisions into one render — the 30s version poll remounts
-        // the document and if-match still guards every save; pin it with
-        // `?v=<etag>` + a 412 if that ever bites. And if a paper still paints
-        // late, `disableAutoFetch: true` narrows the fetch to the current
-        // view at the cost of a slower first save.
+        // Use the authorized size explicitly. A streaming proxy may omit
+        // Content-Length on GET, in which case PDF.js otherwise fetches it all.
+        const size = paper?.rangeLength;
+        let range: InstanceType<typeof pdfjs.PDFDataRangeTransport> | undefined;
+        if (size && paper) {
+          const version = paper.etag;
+          const ranges = new AbortController();
+          const stop = () => ranges.abort();
+          abortController.signal.addEventListener("abort", stop, {
+            once: true,
+          });
+          range = new pdfjs.PDFDataRangeTransport(size, null, true);
+          const transport = range;
+          transport.abort = stop;
+          transport.requestDataRange = (begin, end) => {
+            void readResearchRange(
+              researchFetch,
+              src,
+              version,
+              size,
+              begin,
+              end,
+              ranges.signal,
+            )
+              .then((chunk) => {
+                if (!ranges.signal.aborted) transport.onDataRange(begin, chunk);
+              })
+              .catch(() => {
+                if (disposed || ranges.signal.aborted) return;
+                stop();
+                setStatus("读取中断或论文已更新，请重新打开论文。");
+                if (!documentRef.current) void loadingTask?.destroy();
+              });
+          };
+        }
         loadingTask = pdfjs.getDocument(
-          refreshedBytes
-            ? { data: refreshedBytes }
-            : { url: src, withCredentials: true },
+          (paper ? { ...paper.input, range } : undefined) ??
+            (refreshedBytes
+              ? { data: refreshedBytes }
+              : { url: src, withCredentials: true }),
         );
         const document = await loadingTask.promise;
         if (disposed) {
           await loadingTask.destroy();
           return;
         }
+        // Caching is optional. Failure or unmount must not block rendering.
+        if (paper?.remember) void paper.remember(document).catch(() => {});
         documentRef.current = document;
         setPdfDocument(document);
         setPageCount(document.numPages);

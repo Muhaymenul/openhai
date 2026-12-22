@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_QUIZ_COUNT } from "./learning-types";
 
 const identifier = z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/);
 export const learningSchema = z
@@ -26,6 +27,6 @@ export const learningSchema = z
     ]),
     detail: z.enum(["brief", "example", "deep"]).optional(),
     reflection: z.string().trim().min(1).max(8000).optional(),
-    count: z.union([z.literal(3), z.literal(5), z.literal(8)]).optional(),
+    count: z.number().int().min(1).max(MAX_QUIZ_COUNT).optional(),
   })
   .strict();

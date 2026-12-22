@@ -26,6 +26,17 @@ const INITIAL_INDEX = Math.max(
 
 type GalleryView = { current: number; incoming: number | null };
 
+const artists: Record<(typeof COVER_ARTWORKS)[number]["id"], string> = {
+  athens: "拉斐尔",
+  disputa: "拉斐尔",
+  parnassus: "拉斐尔",
+  heliodorus: "拉斐尔",
+  keys: "佩鲁吉诺",
+  levi: "保罗·委罗内塞",
+  mark: "真蒂莱与乔瓦尼·贝利尼",
+  supper: "列奥纳多·达·芬奇",
+};
+
 function subscribeToVisibility(onChange: () => void) {
   document.addEventListener("visibilitychange", onChange);
   return () => document.removeEventListener("visibilitychange", onChange);
@@ -71,7 +82,9 @@ function ArtworkLayers({
   return layers.map(({ artwork, entering }) => (
     <img
       key={artwork.id}
-      src={artwork.src}
+      src={artwork.src.replace(".webp", "-1536.webp")}
+      srcSet={`${artwork.src.replace(".webp", "-768.webp")} 768w, ${artwork.src.replace(".webp", "-1536.webp")} 1536w`}
+      sizes={decorative ? "26vw" : "(max-width: 760px) 100vw, 90vw"}
       alt={decorative || entering ? "" : artwork.alt}
       aria-hidden={decorative || entering ? true : undefined}
       className={`${decorative ? styles.wingImage : styles.mainImage} ${entering ? styles.incoming : styles.outgoing}`}
@@ -79,7 +92,7 @@ function ArtworkLayers({
       data-gallery-incoming={entering ? "true" : undefined}
       decoding="async"
       loading="eager"
-      fetchPriority={!decorative && !entering ? "high" : "auto"}
+      fetchPriority={decorative ? "low" : entering ? "auto" : "high"}
       draggable={false}
     />
   ));
@@ -87,8 +100,10 @@ function ArtworkLayers({
 
 export function FloatingGallery({
   suspended = false,
+  cover = false,
 }: {
   suspended?: boolean;
+  cover?: boolean;
 }) {
   const descriptionId = useId();
   const galleryRef = useRef<HTMLDivElement>(null);
@@ -188,7 +203,7 @@ export function FloatingGallery({
     );
 
     async function crossfade() {
-      // Keep every old image opaque until all three new images are ready to paint.
+      // Keep the old images opaque until every new layer is ready to paint.
       await Promise.all(incomingImages.map((image) => image.decode()));
       if (disposed) return;
 
@@ -237,8 +252,8 @@ export function FloatingGallery({
   return (
     <div
       ref={galleryRef}
-      className={`${styles.gallery}${playing ? "" : ` ${styles.paused}`}`}
-      data-home-gallery
+      className={`${styles.gallery}${playing ? "" : ` ${styles.paused}`}${cover ? ` ${styles.cover}` : ""}`}
+      data-home-gallery={cover ? undefined : true}
       data-playing={playing ? "true" : "false"}
       data-artwork={currentArtwork.id}
       data-transitioning={view.incoming === null ? "false" : "true"}
@@ -252,15 +267,32 @@ export function FloatingGallery({
         aria-pressed={!playing}
         aria-describedby={descriptionId}
       >
-        <span className={styles.leftWing} aria-hidden="true">
-          <ArtworkLayers {...view} offset={-1} decorative />
-        </span>
+        {!cover && (
+          <span className={styles.leftWing} aria-hidden="true">
+            <ArtworkLayers {...view} offset={-1} decorative />
+          </span>
+        )}
         <span className={styles.mainFrame}>
           <ArtworkLayers {...view} />
         </span>
-        <span className={styles.rightWing} aria-hidden="true">
-          <ArtworkLayers {...view} offset={1} decorative />
-        </span>
+        {!cover && (
+          <span className={styles.rightWing} aria-hidden="true">
+            <ArtworkLayers {...view} offset={1} decorative />
+          </span>
+        )}
+        {cover && (
+          <span className={styles.caption} aria-hidden="true">
+            <span className={styles.credit}>
+              <strong>{currentArtwork.alt.split("，")[0]}</strong>
+              <span>{artists[currentArtwork.id]}</span>
+            </span>
+            <span className={styles.position}>
+              {String(currentIndex + 1).padStart(2, "0")}
+              <span>/</span>
+              {String(COVER_ARTWORKS.length).padStart(2, "0")}
+            </span>
+          </span>
+        )}
       </button>
       <span id={descriptionId} className={styles.srOnly}>
         {currentArtwork.alt}

@@ -7,6 +7,7 @@ import type {
 import type { PaperDetail } from "./api";
 import { workspaceCitationTarget } from "./study/workspace-links";
 import { selectionBoundaryMessage } from "./selection-boundary";
+import { currentReport, isPaperReport } from "./qa/paper-report";
 import {
   pdfHighlightRects,
   selectedTextBoxes,
@@ -75,6 +76,40 @@ export function readerProposals(
       },
     ];
   });
+}
+
+/** Only the report renderer's quote suffixes identify verified PDF pages.
+ * Titles, claims and quoted passages can themselves cite unrelated books. */
+export function answerSources(
+  run: ResearchRun,
+  paper: ResearchPaper,
+  answer = run.answer,
+): SourceRef[] {
+  if (!isPaperReport(run.mode))
+    return responseSources(answer, {
+      ...paper,
+      contentRevision: run.contentRevision ?? paper.contentRevision,
+    });
+  if (!currentReport(run, paper.id, paper.contentRevision)) return [];
+  const pages = Array.from(
+    run.answer.matchAll(/^> [^\r\n]+ \[p\.(\d+)\][ \t]*\r?$/gm),
+    (match) => Number(match[1]),
+  );
+  if (
+    pages.length !== run.cardEvidence?.quotes ||
+    pages.some((page) => page < 1 || page > paper.pageCount)
+  )
+    return [];
+  return [...new Set(pages)]
+    .filter(
+      (page) => answer === run.answer || answer.includes("[p." + page + "]"),
+    )
+    .map((page) => ({
+      paperId: paper.id,
+      page,
+      title: paper.title,
+      contentRevision: run.contentRevision,
+    }));
 }
 
 /** Keep current-paper page markers alongside explicit cross-paper citations. */

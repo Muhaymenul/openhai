@@ -1,9 +1,10 @@
 import { readResearchJson } from "../request-body";
 import { z } from "zod";
-import { idSchema } from "../schemas";
+import { deleteRecordSchema, idSchema } from "../schemas";
 import { ResearchError } from "../store";
 import {
   createReviewDeck,
+  deleteReview,
   getReviewDeck,
   listReviewDecks,
   saveReviewAttempt,
@@ -51,6 +52,18 @@ export async function handleReviewRequest(
   if (request.method === "POST" && !id) {
     const deck = await createReviewDeck(reviewCreateSchema.parse(input));
     return json({ deck: await getReviewDeck(deck.id) }, 201);
+  }
+  if (request.method === "DELETE" && id) {
+    if (segments.length === 1) {
+      const { version } = deleteRecordSchema.parse(input);
+      return json({ deck: await deleteReview(id, version) });
+    }
+    if (action === "question") {
+      const { version, questionId } = deleteRecordSchema
+        .extend({ questionId: idSchema })
+        .parse(input);
+      return json({ deck: await deleteReview(id, version, questionId) });
+    }
   }
   if (request.method === "PATCH" && id && action) {
     if (action === "attempt")

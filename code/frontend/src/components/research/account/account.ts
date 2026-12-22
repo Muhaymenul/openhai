@@ -1,7 +1,9 @@
+import { readWithRetry } from "./read-retry";
 import { researchFetch } from "./session-fetch";
 
 export type User = {
   username: string;
+  admin: boolean;
   sessionTag: string;
   configured: boolean;
   legacy: boolean;
@@ -11,19 +13,45 @@ export type User = {
 
 export type Account = {
   user: User | null;
+  maxPdfMB: number;
+  registrationOpen: boolean;
+  adminReady: boolean;
+  openTest: boolean;
   providers: { id: string; label: string; model: string }[];
 };
 
+export async function resetPassword(
+  username: string,
+  password: string,
+  code: string,
+) {
+  const response = await fetch("/api/research/account", {
+    method: "POST",
+    cache: "no-store",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "reset", username, password, code }),
+  });
+  const result = await response.json().catch(() => null);
+  if (!response.ok || result?.ok !== true) {
+    throw new Error(
+      typeof result?.error === "string"
+        ? result.error
+        : "重置失败，请检查重置码。",
+    );
+  }
+}
+
 export async function requestAccount(
   method: "GET" | "POST" | "PUT" | "DELETE",
-  body?: Record<string, string>,
+  body?: Record<string, string | boolean>,
   signal?: AbortSignal,
 ): Promise<Account> {
   const request =
     method === "GET" || body?.action === "register" || body?.action === "login"
       ? fetch
       : researchFetch;
-  const response = await request("/api/research/account", {
+  const response = await readWithRetry(request, "/api/research/account", {
     method,
     cache: "no-store",
     credentials: "same-origin",

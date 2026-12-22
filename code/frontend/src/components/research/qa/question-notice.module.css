@@ -1,0 +1,72 @@
+.boundary,
+.notice {
+  font-size: 13px;
+  line-height: 1.55;
+  text-align: left;
+  overflow-wrap: anywhere;
+  margin: 0 0 6px;
+}
+.boundary details {
+  max-height: min(30dvh, 14rem);
+  overflow: auto;
+}
+.boundary summary {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  cursor: pointer;
+  list-style: none;
+  min-height: 30px;
+}
+.boundary summary::-webkit-details-marker {
+  display: none;
+}
+.boundary summary strong {
+  margin-inline-start: auto;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.boundary details p {
+  margin: 6px 2px;
+}
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 8px 10px;
+  border-left: 3px solid;
+  border-radius: 4px;
+  background: #fff5df;
+  color: #714400;
+}
+.notice[data-level="danger"] {
+  background: #fff0ee;
+  color: #862619;
+}
+.notice svg {
+  flex: none;
+  margin-top: 2px;
+}
+.boundary button {
+  background: none;
+  color: inherit;
+  border: 1px solid;
+  border-radius: 6px;
+  padding: 5px 10px;
+  font: inherit;
+  cursor: pointer;
+}
+.boundary button:focus-visible,
+.boundary summary:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+@media (max-width: 750px) {
+  .boundary summary,
+  .boundary button {
+    min-height: 44px;
+  }
+}

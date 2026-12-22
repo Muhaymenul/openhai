@@ -1,16 +1,18 @@
 # 教研阅记 · Web 版
 
-**[下载 Windows 完整包 · v0.2.0](https://github.com/Muhaymenul/openhai/releases/download/v0.2.0/OpenHai-Web-v0.2.0.zip)**　·　[发行说明与校验值](https://github.com/Muhaymenul/openhai/releases/tag/v0.2.0)　·　[组员试用指南](docs/software/classroom.md)
+从一段原文出发，把批注、研究笔记和跨文献关系连起来。公开测试版支持通过 HTTPS 自主注册，**每人注册自己的账户**。文献、批注、笔记、图谱、会话与回收站按账户分开。组员要比较同一份材料时，请各自导入获准使用的示例 PDF。
 
-Windows x64 请先安装 Docker Desktop 和 Python 3.10+，完整解压后双击 **启动教研阅记.cmd**。已经收到组长网址的同学只需浏览器。GitHub 的 Code → Download ZIP 和 Source code 只含源码，缺少运行镜像。开发者请按[源码构建说明](docs/software/deployment.md#3从源码构建)操作。
+[公开测试版启动与管理](docs/software/public-test.md) · [阅读助手护栏](docs/software/guardrails.md) · [小组试用指南](docs/software/classroom.md) · [多用户与跨文献验收](tests/reports/多用户与跨文献验收.md) · [高亮和启动实测](tests/reports/高亮与课堂启动验收.md) · [系统架构](docs/software/architecture.md) · [部署与备份](docs/software/deployment.md) · [首次交付验收](tests/reports/验收报告.md)
+
+**当前源码**　从 GitHub 下载的源码不含 Docker 镜像。首次运行请先按[从源码构建](docs/software/deployment.md#3从源码构建)准备四个镜像，再用 `python -B deploy/trial.py preview` 启动本机预览。已收到试用网址的同学使用浏览器即可。
+
+**阅读助手**　打开一篇论文，可生成结构化论文卡或总结研究方法。段落下方附有代表性原句及 PDF 页码。点击引文查看上下文，重点复核带有「待复核」提示的段落。自测支持每次生成 1 至 5 题，笔记和自测题均可单独删除。
+
+**[旧版 Windows 完整包 · v0.2.0](https://github.com/Muhaymenul/openhai/releases/download/v0.2.0/OpenHai-Web-v0.2.0.zip)**　·　[发行说明与校验值](https://github.com/Muhaymenul/openhai/releases/tag/v0.2.0)　·　[组员试用指南](docs/software/classroom.md)
 
 本版将 Web 工程放在根目录。[原桌面版](legacy/desktop/)和[小组原评审与补丁](legacy/desktop/docs/software/)按提交 [8ad8dc2](https://github.com/Muhaymenul/openhai/commit/8ad8dc28717aa41db84ca6728def7081797193ba) 原样归档，保留原项目的启动脚本和原始分析结果。两套部署请分别使用独立的配置目录与数据卷。当前 Web 版的旧库认领仅适用于原 Web 实例。
 
-从一段原文出发，把批注、研究笔记和跨文献关系连起来。小组共用一个 HTTPS 入口，**每人注册自己的账户**。文献、批注、笔记、图谱、会话与回收站按账户分开。组员要比较同一份材料时，请各自导入获准使用的示例 PDF。
-
-[小组试用指南](docs/software/classroom.md) · [多用户与跨文献验收](tests/reports/多用户与跨文献验收.md) · [高亮和启动实测](tests/reports/高亮与课堂启动验收.md) · [系统架构](docs/software/architecture.md) · [部署与备份](docs/software/deployment.md) · [首次交付验收](tests/reports/验收报告.md)
-
-**参加课堂测试**　打开组长发来的网址，在浏览器弹窗中输入小组入口用户名和口令。进入教研阅记后点「注册账户」，创建个人用户名和至少 12 个字符的独立密码。已有账户直接登录。持有小组入口凭据即可注册，请限定分发范围。
+**参加公开测试**　打开组长提供的 HTTPS 网址，点「注册账户」，输入用户名、密码和确认密码后直接进入。以后用个人账户登录。组员无需安装软件。注册开放期间，任何拿到链接的人都可以注册，组长可在成员到齐后关闭注册。
 
 **阅读与标记**　导入示例 PDF，在同一页拖选几行并点「高亮」。连续标记可打开「更多批注工具 → 连续高亮」，拖选后松手保存，按 Esc 退出。重选已标记的文字会复用已有高亮，选区延长时只补上新文字。
 
@@ -20,7 +22,14 @@ Windows x64 请先安装 Docker Desktop 和 Python 3.10+，完整解压后双击
 
 ![教研阅记首页实测](tests/reports/home.png)
 
-## Windows 上试用
+## 自主注册与管理员后台
+
+- 本机预览请双击 **启动公开测试版.cmd**。电脑需安装 Docker Desktop（Linux 容器）和 Python 3.10+。首次按提示创建唯一管理员，用户名可直接回车选用 `admin`，密码自行设置，至少 12 个字符。以后双击沿用原配置。预览地址为 [https://localhost:19443/workspace](https://localhost:19443/workspace)，配置在 `%LOCALAPPDATA%\OpenHaiTrial`。结束时双击 **停止公开测试版.cmd**。
+- 登录管理员后打开「个人账户 → 管理控制台」。可停用和启用账户、生成一次性重置码、调整注册开关与名额、设置 PDF 限额、查看资源、备份和操作日志。默认 30 名成员，每人 500 MB，单篇 50 MB。
+- 向同学开放时，把未初始化的完整发行包复制到具备 Docker Compose 和 Python 3.10+ 的独立 Linux x86-64 服务器。在项目根目录执行 `sudo python3 -B deploy/trial.py public`，按提示输入域名、证书链与私钥路径，再设置管理员。确认外网 HTTPS 正常后只发网址。详见[完整步骤](docs/software/public-test.md)。
+- 新模式使用独立数据卷，不会导入旧版资料。以下保留原有带小组口令的两种启动方式，供已有实例继续使用。
+
+## 原版 · Windows 本机使用
 
 1. 在 Windows x64 电脑上安装 Docker Desktop（Linux 容器）和 Python 3.10+，首次打开 Docker Desktop 完成安装向导。保留随包的 `images` 文件夹。
 2. 双击 **启动教研阅记.cmd**。启动器会按需启动 Docker Desktop。首次设置至少 12 个字符的小组入口密码，输入时不回显。后续启动沿用本机配置，版本未变时跳过镜像导入。
@@ -30,7 +39,7 @@ Windows x64 请先安装 Docker Desktop 和 Python 3.10+，完整解压后双击
 
 首次安装把配置保存在 `%LOCALAPPDATA%\OpenHaiWeb`，文献、数据库和会话位于本机 Docker 卷。**仅复制本文件夹无法带走运行后新增的资料**。更换电脑前请先按部署文档备份，原硬盘上遗失的个人数据未包含在本包中。
 
-## 部署到服务器
+## 原版 · 带小组口令的服务器部署
 
 组长把未初始化的完整项目复制到专用 Linux x86-64 服务器。准备 Docker、Compose v2、Python 3.10+、已解析的域名、可信的证书链和私钥。在项目根目录执行以下命令。
 
@@ -55,4 +64,3 @@ sudo python3 -B deploy/setup.py classroom
 [第三方来源与画作署名](THIRD_PARTY_NOTICES.md) · [贡献指南](CONTRIBUTING.md)
 
 本包保留 [Web 原许可](code/frontend/LICENSE)、[PaperFlow 原许可](code/core_engine/paperflow/LICENSE)与[字体许可](code/frontend/public/vendor/research-fonts/LICENSE.txt)。公开传播前由部署方核对拟展示的画作复刻、依赖、上传材料及模型服务使用条件。
-

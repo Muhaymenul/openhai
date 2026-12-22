@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { responseSources } from "@/components/research/reader-context";
-import type { ResearchPaper } from "@/lib/research/types";
+import {
+  answerSources,
+  responseSources,
+} from "@/components/research/reader-context";
+import { discussionNote } from "@/components/research/qa/discussion/discussion-note";
+import type { ResearchPaper, ResearchRun } from "@/lib/research/types";
 
 const paper: ResearchPaper = {
   id: "current-paper",
@@ -23,6 +27,57 @@ const paper: ResearchPaper = {
 };
 
 describe("research response sources", () => {
+  it.each(["card", "analyze"] as const)(
+    "only links verified quote suffixes for %s, including saved notes and excerpts",
+    (mode) => {
+      const current = { ...paper, title: "他书第5页 (p.6)", pageCount: 10 };
+      const run: ResearchRun = {
+        id: "report",
+        paperId: current.id,
+        contentRevision: current.contentRevision,
+        question: "概括本文",
+        mode,
+        status: "completed",
+        createdAt: current.createdAt,
+        updatedAt: current.updatedAt,
+        cardEvidence: { version: 3, title: current.title, quotes: 3 },
+        answer: [
+          "# " + current.title,
+          "## 论点",
+          "据第4页的讨论，另见 (p.8)。",
+          "> 文中另引他书第 5 页 (p.7)。 [p.3]",
+          "> 来源中包含 \\[p.9\\] 的引文。 [p.2]",
+          "> 同一页的另一条核验通过的引文。 [p.3]",
+        ].join("\n\n"),
+      };
+      const expected = [3, 2].map((page) => ({
+        paperId: current.id,
+        title: current.title,
+        page,
+        contentRevision: current.contentRevision,
+      }));
+      expect(answerSources(run, current)).toEqual(expected);
+      expect(discussionNote(run, current).sources).toEqual(expected);
+      expect(
+        discussionNote(run, current, "另引他书第 5 页 (p.7)。 [p.3]").sources,
+      ).toEqual([expected[0]]);
+      expect(discussionNote(run, current, current.title).sources).toEqual([]);
+      expect(
+        answerSources({ ...run, cardEvidence: undefined }, current),
+      ).toEqual([]);
+      expect(
+        answerSources(
+          { ...run, answer: run.answer + "\n> 额外内容 [p.8]" },
+          current,
+        ),
+      ).toEqual([]);
+      expect(
+        answerSources(run, { ...current, contentRevision: "changed" }),
+      ).toEqual([]);
+      expect(answerSources(run, { ...current, pageCount: 2 })).toEqual([]);
+    },
+  );
+
   it("recognizes the real model's https workspace typo while keeping current-paper pages", () => {
     const sources = responseSources(
       "当前论文的任务与方法[p.1][p.2]。另一篇见[原文第1、4页](https://workspace?paperId=acc08aa9-c7b6-44ef-a4c4-5d286dccf51c&page=1)。实验见[p.3]。",

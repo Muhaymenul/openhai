@@ -8,6 +8,11 @@ export function bindWorkspaceSession(tag: string) {
   pageTag = tag;
 }
 
+// PDF.js issues subsequent range requests outside researchFetch.
+export function workspaceSessionTag() {
+  return pageTag;
+}
+
 export async function researchFetch(url: string, init?: RequestInit) {
   if (!pageTag || typeof window === "undefined") return fetch(url, init);
   const target = new URL(url, window.location.href);

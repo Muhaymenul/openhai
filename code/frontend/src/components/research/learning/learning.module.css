@@ -1,3 +1,9 @@
+.deleteSubject {
+  display: block;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+}
+
 .paperTitle {
   color: #48515c;
   font-size: 14px;
@@ -11,6 +17,17 @@
   line-height: 1.7;
   margin: 14px 0 0;
 }
+.countHint {
+  display: block;
+  margin-top: 5px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+input[aria-invalid="true"] + .countHint {
+  color: #9c3529;
+}
+
 .annotationChoices {
   padding: 10px 12px;
   margin: 8px 0 16px;

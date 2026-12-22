@@ -3,7 +3,7 @@
   align-items: center;
   gap: 6px;
   padding-bottom: 7px;
-  font-size: 11px;
+  font-size: 13px;
   color: #5f646b;
   min-width: 0;
 }
@@ -41,14 +41,14 @@
 .status,
 .warning {
   display: block !important;
-  font-size: 11px !important;
+  font-size: 13px !important;
   line-height: 1.5;
   color: #5f646b;
   margin-top: 4px;
   overflow-wrap: anywhere;
 }
 .warning {
-  color: #985f31;
+  color: #784316;
 }
 
 @media (max-width: 750px) {
@@ -56,5 +56,120 @@
     flex-basis: 44px;
     min-width: 44px;
     min-height: 44px;
+  }
+}
+
+.composer .toggle {
+  display: none;
+}
+.composer :is(button, textarea):focus-visible {
+  outline: 2px solid #285d44;
+  outline-offset: 2px;
+}
+@media (max-width: 750px) {
+  .composer .toggle {
+    float: right;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    color: #2a533f;
+    background: transparent;
+    border: 0;
+    padding: 2px 4px;
+    font-size: 12px;
+    min-height: 32px;
+    cursor: pointer;
+  }
+  .composer[data-compact="true"] .settings,
+  .composer[data-compact="true"] .footer span {
+    display: none;
+  }
+  .composer[data-compact="true"] {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 6px;
+    align-items: center;
+  }
+  .composer[data-compact="true"] > small {
+    grid-column: 1 / -1;
+  }
+  .composer[data-compact="true"] textarea[data-research-question] {
+    min-height: 40px;
+    height: 40px;
+    min-width: 0;
+    padding: 8px;
+  }
+  .composer .footer button {
+    min-height: 40px;
+    min-width: 40px;
+  }
+}
+
+.composer .footer .example {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+  width: auto;
+  min-height: 30px;
+  height: auto;
+  margin-right: auto;
+  padding: 3px 4px;
+  border: 0;
+  background: transparent;
+  color: #285d44;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.composer .footer .example:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.composer textarea[aria-invalid="true"] {
+  border-color: #862619;
+}
+.composer .footer button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+/* Split mode is a reading preview. Focusing the field opens the full
+   assistant pane (ResizableReader) with source controls and privacy notice. */
+@media screen and (max-width: 750px) {
+  [data-mobile-pane="split"] .composer:not([data-blocked="true"]) .settings,
+  [data-mobile-pane="split"] .composer .toggle,
+  [data-mobile-pane="split"] .composer .footer span,
+  [data-mobile-pane="split"] .composer .footer .example {
+    display: none;
+  }
+  [data-mobile-pane="split"] .composer:not([data-blocked="true"]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 6px;
+  }
+  [data-mobile-pane="split"]
+    .composer:not([data-blocked="true"])
+    > :not(textarea):not(.footer) {
+    grid-column: 1 / -1;
+  }
+  [data-mobile-pane="split"] .composer:not([data-blocked="true"]) .footer {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  [data-mobile-pane="split"]
+    .composer:not([data-blocked="true"])
+    textarea[data-research-question] {
+    grid-row: 1;
+    min-height: 40px;
+    height: 44px;
+    min-width: 0;
+    padding: 8px;
+  }
+  .composer[data-compact="true"] .footer .example {
+    display: none;
+  }
+  .composer .footer .example {
+    min-height: 40px;
   }
 }

@@ -9,6 +9,7 @@ import {
   FilePenLine,
   Pause,
   RotateCcw,
+  Trash2,
 } from "lucide-react";
 import type {
   ReviewDeck,
@@ -17,6 +18,8 @@ import type {
 } from "@/lib/research/review/types";
 import type { SourceRef } from "@/lib/research/types";
 import { Markdown } from "@/components/chat/Markdown";
+import { DeleteDialog } from "../learning/DeleteDialog";
+import { deleteReviewItem, type ReviewTarget } from "../learning/delete-items";
 import { SourceChips } from "../ResearchUi";
 import { normalizeWorkspaceCitationHref } from "../study/workspace-links";
 import shared from "../styles";
@@ -49,6 +52,7 @@ function QuestionBody({
   nextLabel,
   onEdit,
   onPause,
+  onDelete,
   actions,
   onOpenSource,
 }: {
@@ -58,6 +62,7 @@ function QuestionBody({
   nextLabel: string;
   onEdit(): void;
   onPause(): void;
+  onDelete(): void;
   actions: QuestionActions;
   onOpenSource(source: SourceRef): void;
 }) {
@@ -165,6 +170,15 @@ function QuestionBody({
           >
             <Pause size={14} />
             暂停此题
+          </button>
+          <button
+            type="button"
+            className={shared.textButton}
+            onClick={onDelete}
+            disabled={busy}
+          >
+            <Trash2 size={14} />
+            删除此题
           </button>
         </div>
       </div>
@@ -288,14 +302,19 @@ function QuestionBody({
 export function ReviewPlayer({
   deck,
   onUpdate,
+  onRemove,
+  notify,
   onOpenSource,
 }: {
   deck: ReviewDeck;
   onUpdate(deck: ReviewDeck): void;
+  onRemove(id: string): void;
+  notify(message: string, error?: boolean): void;
   onOpenSource(source: SourceRef): void;
 }) {
   const mutation = useReviewMutation(deck, onUpdate);
   const [editing, setEditing] = useState(false);
+  const [deleting, setDeleting] = useState<ReviewTarget | null>(null);
   const counts = reviewCounts(deck);
   const question = currentReviewQuestion(deck);
   const index = question
@@ -361,7 +380,18 @@ export function ReviewPlayer({
           </span>
           <h2>{deck.title}</h2>
         </div>
-        <span className={styles.total}>{counts.total} 题</span>
+        <div className={styles.deckMenu}>
+          <span className={styles.total}>{counts.total} 题</span>
+          <button
+            type="button"
+            className={shared.textButton}
+            disabled={mutation.busy}
+            onClick={() => setDeleting({ kind: "deck", deck })}
+          >
+            <Trash2 size={14} />
+            删除复习集
+          </button>
+        </div>
       </header>
       <div className={styles.progressRow}>
         <span>
@@ -373,9 +403,16 @@ export function ReviewPlayer({
           aria-label="已掌握题目比例"
         />
       </div>
+      {deck.runId && !deck.checkedExcerpts && !deck.sourceNoteDeleted && (
+        <p className={styles.warning}>
+          这组题目生成时未逐题核对原文。若题目与论文不符，请回到阅读器重新出题。原有作答进度会保留。
+        </p>
+      )}
       {deck.stale && (
         <p className={styles.warning}>
-          来源已有更新。这组题目保留了原内容，请核对原文后再复习或重新出题。
+          {deck.sourceNoteDeleted
+            ? "来源笔记已删除，题目和作答记录仍然保留。"
+            : "来源已有更新。这组题目保留了原内容，请核对原文后再复习或重新出题。"}
         </p>
       )}
       {mutation.error && (
@@ -404,6 +441,7 @@ export function ReviewPlayer({
             actions={actions}
             onEdit={() => setEditing(true)}
             onPause={() => void pause()}
+            onDelete={() => setDeleting({ kind: "question", deck, question })}
             onOpenSource={onOpenSource}
           />
         </>
@@ -453,10 +491,45 @@ export function ReviewPlayer({
                 >
                   恢复题目
                 </button>
+                <button
+                  type="button"
+                  className={shared.textButton}
+                  disabled={mutation.busy}
+                  onClick={() =>
+                    setDeleting({ kind: "question", deck, question: item })
+                  }
+                >
+                  <Trash2 size={14} />
+                  删除此题
+                </button>
               </li>
             ))}
           </ul>
         </details>
+      )}
+      {deleting && (
+        <DeleteDialog
+          title={deleting.kind === "deck" ? "删除复习集" : "删除此题"}
+          subject={
+            deleting.kind === "deck"
+              ? deleting.deck.title
+              : deleting.question.question
+          }
+          explanation={
+            deleting.kind === "deck"
+              ? `将删除整组 ${deleting.deck.questions.length} 道题及其作答记录，包括已暂停的题目。原论文和笔记会保留。`
+              : deleting.deck.questions.length === 1
+                ? "这是最后一道题。删除后会一并移除该复习集和作答记录。原论文和笔记会保留。"
+                : "将删除这道题和对应的作答记录。其他题目和进度会保留。"
+          }
+          onClose={() => setDeleting(null)}
+          onConfirm={async () => {
+            const next = await deleteReviewItem(deleting);
+            if (next) onUpdate(next);
+            else onRemove(deleting.deck.id);
+            notify(next ? "题目已删除。" : "复习集已删除。");
+          }}
+        />
       )}
       {editing && question && (
         <ReviewQuestionEditor

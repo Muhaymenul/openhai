@@ -16,6 +16,8 @@ import {
   type PdfCommentAction,
 } from "../library/pdf/comments";
 import { fileResponse } from "../http/file-range";
+import { MAX_PDF_BYTES } from "../pdf-limits";
+import { boundedPdfBody, pdfLimits } from "./account/quota";
 import {
   activeWorkspace,
   atomicWrite,
@@ -46,7 +48,6 @@ import {
 import { sameHighlightSelection, unpaintedRects } from "./highlight-selection";
 import { matchesPdfQuote } from "./pdf-quote";
 
-const MAX_PDF = 100 * 1024 * 1024;
 function runPython(command: string, args: string[]): Promise<string> {
   return new Promise((resolve) => {
     const child = spawn(command, args, {
@@ -75,7 +76,7 @@ export async function parsePdf(bytes: Uint8Array): Promise<{
   textWarning?: string;
   title?: string;
 }> {
-  if (bytes.byteLength > MAX_PDF)
+  if (bytes.byteLength > MAX_PDF_BYTES)
     throw new ResearchError("PDF 文件不能超过100 MB", 413);
   if (!Buffer.from(bytes.subarray(0, 1024)).includes(Buffer.from("%PDF-")))
     throw new ResearchError("上传内容不是 PDF", 422);
@@ -156,11 +157,25 @@ export async function researchPdfResponse(
     paper.library.slug,
   );
   if (!file) throw new ResearchError("PDF文件不存在", 404);
+  // The reader pins every range to the revision it opened. A new
+  // annotation can otherwise splice two revisions into the same document.
+  const expected = request.headers.get("if-match");
+  if (
+    expected &&
+    expected !== "*" &&
+    !expected.split(",").some((value) => value.trim() === file.etag)
+  )
+    return new Response(null, {
+      status: 412,
+      headers: { "cache-control": "private, no-store" },
+    });
   if (request.method === "HEAD")
     return new Response(null, {
       headers: {
         etag: file.etag,
         "content-length": String(file.size),
+        // Some streaming gateways omit Content-Length even on HEAD.
+        "x-openhai-pdf-size": String(file.size),
         "accept-ranges": "bytes",
         "cache-control": "private, no-cache",
       },
@@ -188,10 +203,8 @@ export async function saveResearchPdf(
     throw new ResearchError("保存PDF需要If-Match版本", 428);
   if (!request.headers.get("content-type")?.startsWith("application/pdf"))
     throw new ResearchError("请提交application/pdf", 415);
-  const declared = Number(request.headers.get("content-length") || 0);
-  if (declared > MAX_PDF) throw new ResearchError("PDF超过100MB", 413);
-  const bytes = new Uint8Array(await request.arrayBuffer());
-  if (bytes.byteLength > MAX_PDF) throw new ResearchError("PDF超过100MB", 413);
+  const body = boundedPdfBody(request, await pdfLimits());
+  const bytes = new Uint8Array(await body.arrayBuffer());
   // Parse the replacement before commit. Annotation-only saves retain the same text/layout revision.
   const parsed = await parsePdf(bytes);
   const result = await replacePdf(
@@ -276,7 +289,7 @@ async function appendAnnotation(
         ),
         { updateMetadata: false },
       )
-    : (prepared ?? await loadEditablePdf(bytes));
+    : (prepared ?? (await loadEditablePdf(bytes)));
   const page = doc.getPages()[a.page - 1];
   if (!page) throw new ResearchError("批注页码无效");
   if (createCompanion) {
@@ -415,33 +428,68 @@ export async function createAnnotation(
   if (rects.length) {
     prepared = await loadEditablePdf(version.bytes);
     const box = prepared.getPages()[input.page - 1]?.getCropBox();
-    if (!box || rects.some(([x, y, right, top]) =>
-      x >= right || y >= top || x < box.x - 1 || y < box.y - 1 ||
-      right > box.x + box.width + 1 || top > box.y + box.height + 1
-    )) throw new ResearchError("高亮位置超出PDF页面");
-    const records = new Map((await readWorkspace()).annotations
-      .filter((a) => a.paperId === paper.id && a.page === input.page && a.kind === "highlight"
-        && (!a.contentRevision || a.contentRevision === paper.contentRevision))
-      .map((a) => [a.pdfName ?? "jy-" + a.id, a]));
+    if (
+      !box ||
+      rects.some(
+        ([x, y, right, top]) =>
+          x >= right ||
+          y >= top ||
+          x < box.x - 1 ||
+          y < box.y - 1 ||
+          right > box.x + box.width + 1 ||
+          top > box.y + box.height + 1,
+      )
+    )
+      throw new ResearchError("高亮位置超出PDF页面");
+    const records = new Map(
+      (await readWorkspace()).annotations
+        .filter(
+          (a) =>
+            a.paperId === paper.id &&
+            a.page === input.page &&
+            a.kind === "highlight" &&
+            (!a.contentRevision || a.contentRevision === paper.contentRevision),
+        )
+        .map((a) => [a.pdfName ?? "jy-" + a.id, a]),
+    );
     const candidates = managedMarks(prepared).flatMap((group) => {
       const annotation = records.get(group.name);
-      if (!annotation || group.page !== input.page || group.kind !== "highlight") return [];
-      const ink = group.marks.filter((m) => m.page === input.page && m.subtype === "/Highlight")
+      if (
+        !annotation ||
+        group.page !== input.page ||
+        group.kind !== "highlight"
+      )
+        return [];
+      const ink = group.marks
+        .filter((m) => m.page === input.page && m.subtype === "/Highlight")
         .map((m) => m.rect);
       return [{ annotation, ink }];
     });
     const selection = {
-      paperId: paper.id, page: input.page, quote, rects,
+      paperId: paper.id,
+      page: input.page,
+      quote,
+      rects,
       contentRevision: paper.contentRevision,
     };
-    const same = candidates.find(({ annotation }) => sameHighlightSelection(annotation, selection));
-    visible = unpaintedRects(rects, candidates.flatMap((c) => c.ink));
+    const same = candidates.find(({ annotation }) =>
+      sameHighlightSelection(annotation, selection),
+    );
+    visible = unpaintedRects(
+      rects,
+      candidates.flatMap((c) => c.ink),
+    );
     // A comment on a shorter excerpt keeps its own exact quote and pin.
     // Never attach it to a longer passage simply because its ink is present.
-    const duplicate = same?.annotation ?? (!visible.length && !input.comment.trim()
-      ? candidates.find(({ ink }) => !unpaintedRects(rects, ink).length)?.annotation ??
-        candidates.find(({ ink }) => unpaintedRects([rects[0]], ink)[0] !== rects[0])?.annotation
-      : undefined);
+    const duplicate =
+      same?.annotation ??
+      (!visible.length && !input.comment.trim()
+        ? (candidates.find(({ ink }) => !unpaintedRects(rects, ink).length)
+            ?.annotation ??
+          candidates.find(
+            ({ ink }) => unpaintedRects([rects[0]], ink)[0] !== rects[0],
+          )?.annotation)
+        : undefined);
     if (duplicate) {
       let saved = duplicate;
       if (
@@ -512,7 +560,8 @@ export async function createAnnotation(
       paper.library.slug,
       // rewritePdf compares the locked file's digest to the version already
       // parsed above, so the common highlight-only path can reuse its document.
-      (bytes) => appendAnnotation(bytes, annotation, visible, rects[0], prepared),
+      (bytes) =>
+        appendAnnotation(bytes, annotation, visible, rects[0], prepared),
       expected,
     );
     await commitAnnotation(annotation, result.etag);

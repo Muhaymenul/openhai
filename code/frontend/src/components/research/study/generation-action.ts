@@ -7,11 +7,12 @@ export function createStudyGenerationAction() {
     framework: StudyFramework,
     active: boolean,
     onGenerate: (prompt: string) => void,
+    count?: number,
   ): boolean => {
     if (active || pending) return false;
     pending = true;
     try {
-      onGenerate(studyPrompt(framework));
+      onGenerate(studyPrompt(framework, count));
       return true;
     } finally {
       // The host owns the async run; a rejected/no-op start must remain retryable.

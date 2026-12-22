@@ -1,3 +1,4 @@
+import { readWithRetry } from "./account/read-retry";
 import { researchFetch } from "@/components/research/account/session-fetch";
 import type {
   GraphEdge,
@@ -28,6 +29,26 @@ export interface PaperDetail {
 
 export const WORKSPACE_CHANGE_KEY = "jiaoyan:paper-library-change:v1";
 
+export class ResearchApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+/** A write may have reached the server even when its response did not arrive. */
+export function uncertainWrite(error: unknown): boolean {
+  return (
+    error instanceof TypeError ||
+    (error instanceof ResearchApiError &&
+      (error.status === 408 || error.status >= 500)) ||
+    (error instanceof Error &&
+      (error.name === "AbortError" || error.name === "TimeoutError"))
+  );
+}
+
 export async function researchApi<T>(
   path = "",
   init?: RequestInit,
@@ -36,7 +57,7 @@ export async function researchApi<T>(
   if (init?.body && !(init.body instanceof FormData)) {
     headers.set("Content-Type", "application/json");
   }
-  const response = await researchFetch("/api/research" + path, {
+  const response = await readWithRetry(researchFetch, "/api/research" + path, {
     ...init,
     headers,
     cache: "no-store",
@@ -48,7 +69,7 @@ export async function researchApi<T>(
       payload && typeof payload === "object" && "error" in payload
         ? String(payload.error)
         : "操作暂未完成，请稍后重试。";
-    throw new Error(message);
+    throw new ResearchApiError(message, response.status);
   }
   if (
     typeof window !== "undefined" &&

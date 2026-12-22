@@ -43,6 +43,7 @@ import { LibraryView, UploadModal } from "./ResearchLibrary";
 import { SearchView, TasksSettings } from "./ResearchTools";
 import { ResearchHelp } from "./help/ResearchHelp";
 import { PrintPaperHeading } from "./reader-layout/PrintPaperHeading";
+import { revealMobileAssistant } from "./reader-layout/ResizableReader";
 import { ReaderTitle } from "./reader-layout/ReaderTitle";
 import { ResearchHome } from "./home/ResearchHome";
 import { ReviewWorkspace } from "./review/ReviewWorkspace";
@@ -60,6 +61,7 @@ type View =
   | "graph"
   | "synthesis"
   | "tasks"
+  | "settings"
   | "help";
 const NAV = [
   { id: "library", label: "文献库", icon: Library },
@@ -98,6 +100,7 @@ export function ResearchWorkspace() {
   const [topic, setTopic] = useState("全部文献");
   const [search, setSearch] = useState("");
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [importedId, setImportedId] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [toast, setToast] = useState<{
     message: string;
@@ -105,9 +108,58 @@ export function ResearchWorkspace() {
   } | null>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const mainRegion = useRef<HTMLElement>(null);
+  const mobileToggle = useRef<HTMLButtonElement>(null);
+  const sideNav = useRef<HTMLElement>(null);
+  const closeNavigation = useCallback(() => {
+    setMenuOpen(false);
+    requestAnimationFrame(() => mobileToggle.current?.focus());
+  }, []);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const narrow = window.matchMedia("(max-width: 1020px)");
+    const sync = () => {
+      if (!narrow.matches) setMenuOpen(false);
+    };
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented) {
+        event.preventDefault();
+        closeNavigation();
+      }
+    };
+    sideNav.current?.querySelector("button")?.focus();
+    narrow.addEventListener("change", sync);
+    document.addEventListener("keydown", dismiss);
+    return () => {
+      narrow.removeEventListener("change", sync);
+      document.removeEventListener("keydown", dismiss);
+    };
+  }, [menuOpen, closeNavigation]);
+
+  function focusQuestion() {
+    revealMobileAssistant();
+    const reader = mainRegion.current;
+    if (!reader?.querySelector("[data-research-question]")) {
+      reader
+        ?.querySelector<HTMLButtonElement>("[data-reader-assistant]")
+        ?.click();
+    }
+    requestAnimationFrame(() => {
+      const input = reader?.querySelector<HTMLTextAreaElement>(
+        "[data-research-question]",
+      );
+      if (input && !input.disabled) input.focus();
+      else
+        reader
+          ?.querySelector<HTMLButtonElement>("[data-reader-assistant]")
+          ?.focus();
+    });
+  }
   const refreshEpoch = useRef(0);
   useEffect(() => {
     mainRegion.current?.scrollTo({ top: 0 });
+    if (!document.querySelector('[role="dialog"][aria-modal="true"]')) {
+      mainRegion.current?.focus({ preventScroll: true });
+    }
   }, [view, paperId]);
   const snapshot = data ?? EMPTY;
   const activePaper = snapshot.papers.find((paper) => paper.id === paperId);
@@ -132,20 +184,26 @@ export function ResearchWorkspace() {
     queueMicrotask(() => {
       void refresh().catch((error: unknown) => setLoadError(errorText(error)));
     });
+    // Focus and visibilitychange often arrive as a pair. Coalesce these
+    // background reads without delaying explicit refreshes after a mutation.
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const sync = () => {
+      clearTimeout(timer);
       if (document.visibilityState === "visible")
-        void refresh().catch(() => undefined);
+        timer = setTimeout(() => void refresh().catch(() => undefined), 150);
     };
     const onStorage = (event: StorageEvent) => {
-      if (event.key === WORKSPACE_CHANGE_KEY)
-        void refresh().catch(() => undefined);
+      if (event.key === WORKSPACE_CHANGE_KEY) sync();
     };
     window.addEventListener("focus", sync);
+    window.addEventListener("online", sync);
     document.addEventListener("visibilitychange", sync);
     window.addEventListener("storage", onStorage);
     return () => {
+      clearTimeout(timer);
       epochState.current++;
       window.removeEventListener("focus", sync);
+      window.removeEventListener("online", sync);
       document.removeEventListener("visibilitychange", sync);
       window.removeEventListener("storage", onStorage);
     };
@@ -168,6 +226,7 @@ export function ResearchWorkspace() {
           "synthesis",
           "memory",
           "tasks",
+          "settings",
           "help",
         ].includes(initialView)
       )
@@ -248,7 +307,9 @@ export function ResearchWorkspace() {
         }
       }
       if (!source.paperId) {
-        notify(source.title || source.citation || "这条来源尚未关联文献库论文。");
+        notify(
+          source.title || source.citation || "这条来源尚未关联文献库论文。",
+        );
         return;
       }
       const sourcePaper = snapshot.papers.find(
@@ -258,6 +319,7 @@ export function ResearchWorkspace() {
         notify("文献不在文献库中，请到回收站检查并恢复。", true);
         return;
       }
+      setImportedId("");
       setPaperId(source.paperId);
       setJump({ page: source.page, quote: source.quote, nonce: Date.now() });
       setView("reader");
@@ -373,6 +435,7 @@ export function ResearchWorkspace() {
     <>
       {uploadOpen && (
         <UploadModal
+          onReady={setImportedId}
           onClose={() => setUploadOpen(false)}
           onRefresh={refresh}
           notify={notify}
@@ -409,10 +472,12 @@ export function ResearchWorkspace() {
           </div>
         )}
         <ResearchHome
+          importedId={importedId}
           papers={snapshot.papers}
           notes={snapshot.notes}
           graph={snapshot.graph}
           onNavigate={navigate}
+          onSettings={() => navigate("settings")}
           onOpen={(paper) =>
             openSource({ paperId: paper.id, page: paper.lastReadPage })
           }
@@ -432,14 +497,25 @@ export function ResearchWorkspace() {
       data-reading={view === "reader" && activePaper ? "true" : undefined}
     >
       <PrintPaperHeading paper={view === "reader" ? activePaper : undefined} />
-      <aside className={menuOpen ? styles.sidebarOpen : styles.sidebar}>
+      <aside
+        id="workspace-navigation"
+        ref={sideNav}
+        aria-label="工作区导航"
+        className={menuOpen ? styles.sidebarOpen : styles.sidebar}
+      >
         <button
           className={styles.brand}
           onClick={() => navigate("home")}
           title="返回首页"
         >
           <span className={styles.brandMark}>
-            <Image src="/logo.png" width={44} height={44} sizes="44px" alt="" />
+            <Image
+              src="/vendor/research-cover/brand.webp"
+              width={44}
+              height={44}
+              sizes="44px"
+              alt=""
+            />
           </span>
           <span>
             <strong>教研阅记</strong>
@@ -479,7 +555,10 @@ export function ResearchWorkspace() {
           <span>我的研究主题</span>
           <button
             className={styles.iconButton}
-            onClick={() => setUploadOpen(true)}
+            onClick={() => {
+              setMenuOpen(false);
+              setUploadOpen(true);
+            }}
             title="导入新主题的论文"
           >
             <Plus size={14} />
@@ -520,7 +599,11 @@ export function ResearchWorkspace() {
         </button>
 
         <button
-          className={view === "tasks" ? styles.navActive : styles.navItem}
+          className={
+            view === "tasks" || view === "settings"
+              ? styles.navActive
+              : styles.navItem
+          }
           onClick={() => navigate("tasks")}
         >
           <Settings size={17} />
@@ -532,13 +615,15 @@ export function ResearchWorkspace() {
         <button
           className={styles.menuScrim}
           aria-label="收起导航"
-          onClick={() => setMenuOpen(false)}
+          onClick={closeNavigation}
         />
       )}
-      <div className={styles.mainColumn}>
+      <div className={styles.mainColumn} inert={menuOpen}>
         <header className={styles.topbar}>
           <div className={styles.topbarTitle}>
             <button
+              ref={mobileToggle}
+              aria-controls="workspace-navigation"
               className={styles.mobileMenu}
               onClick={() => setMenuOpen(!menuOpen)}
               aria-label="打开导航"
@@ -609,7 +694,8 @@ export function ResearchWorkspace() {
             <AccountMenu />
             <button
               className={styles.profileButton}
-              onClick={() => navigate("tasks")}
+              onClick={() => navigate("settings")}
+              title="工作区设置"
               aria-label="打开任务与设置"
             >
               <Settings size={16} />
@@ -618,6 +704,8 @@ export function ResearchWorkspace() {
         </header>
         <main
           ref={mainRegion}
+          tabIndex={-1}
+          aria-label={title}
           className={
             view === "reader" ? styles.mainReading : styles.mainContent
           }
@@ -649,6 +737,52 @@ export function ResearchWorkspace() {
             });
           }}
         >
+          {view === "reader" && activePaper && (
+            <>
+              <button
+                type="button"
+                className={styles.skipToQuestion}
+                onClick={focusQuestion}
+              >
+                跳到提问
+              </button>
+              <button
+                type="button"
+                className={styles.skipToQuestion}
+                onClick={() => navigate("settings")}
+              >
+                转到工作区设置
+              </button>
+              {snapshot.history.some(
+                (r) =>
+                  r.paperId === activePaper.id &&
+                  r.mode !== "graph" &&
+                  !r.question.startsWith("[文献对照]"),
+              ) && (
+                <button
+                  type="button"
+                  className={styles.skipToQuestion}
+                  onClick={() => {
+                    revealMobileAssistant();
+                    mainRegion.current
+                      ?.querySelector<HTMLButtonElement>(
+                        "[data-reader-assistant]",
+                      )
+                      ?.click();
+                    requestAnimationFrame(() => {
+                      mainRegion.current
+                        ?.querySelector<HTMLButtonElement>(
+                          "[data-clear-discussion]:not(:disabled)",
+                        )
+                        ?.focus();
+                    });
+                  }}
+                >
+                  跳到对话管理
+                </button>
+              )}
+            </>
+          )}
           {!data && !loadError && <Loading />}
           {loadError && (
             <div className={styles.loadError}>
@@ -675,7 +809,12 @@ export function ResearchWorkspace() {
           {data && (
             <>
               <div hidden={view !== "synthesis"}>
-                <ResearchSynthesis papers={snapshot.papers} onOpen={openSource} onRefresh={refresh} notify={notify} />
+                <ResearchSynthesis
+                  papers={snapshot.papers}
+                  onOpen={openSource}
+                  onRefresh={refresh}
+                  notify={notify}
+                />
               </div>
               {view === "library" && (
                 <LibraryView
@@ -703,6 +842,7 @@ export function ResearchWorkspace() {
                     knowledge={snapshot.knowledge}
                     history={snapshot.history}
                     jump={jump}
+                    onSettings={() => navigate("settings")}
                     onRefresh={refresh}
                     onOpenSource={openSource}
                     onOpenReview={openReview}
@@ -792,8 +932,11 @@ export function ResearchWorkspace() {
                   onOpenPaper={(id) => openSource({ paperId: id })}
                 />
               )}
-              {view === "tasks" && (
+              {(view === "tasks" || view === "settings") && (
                 <TasksSettings
+                  key={view}
+                  initialTab={view}
+                  returnPaper={activePaper}
                   history={snapshot.history}
                   papers={snapshot.papers}
                   onRefresh={refresh}

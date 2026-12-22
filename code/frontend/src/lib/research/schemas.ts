@@ -2,6 +2,9 @@ import { z } from "zod";
 import { learningSchema } from "./learning-schema";
 
 export const idSchema = z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/);
+export const deleteRecordSchema = z
+  .object({ version: z.number().int().positive() })
+  .strict();
 export const paperLifecycleSchema = z
   .object({ version: z.number().int().positive().optional() })
   .strict();

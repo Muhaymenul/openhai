@@ -1,6 +1,6 @@
 # 教研阅记 · Web 系统架构
 
-**同一小组共用一个网址，每位成员有自己的工作区。** 网关核验小组口令，Web 服务确认个人身份，再按账号读取论文、笔记、记忆与会话。以选读论文第二页并追问为例，浏览器定位原文，Web 服务限定可引用的资料，Python 服务调用该账号的模型与工具，阅读者确认后由 Web 服务保存笔记。
+**同一小组共用一个网址，每位成员有自己的工作区。** 公开测试版由 HTTPS 网关接收访问，Web 服务确认个人身份，再按账号读取论文、笔记、记忆与会话。以选读论文第二页并追问为例，浏览器定位原文，Web 服务限定可引用的资料，Python 服务调用该账号的模型与工具，阅读者确认后由 Web 服务保存笔记。
 
 [交互原型](prototype/index.html) · [功能规格](../requirements/functional_spec.md) · [算法与参数](../algorithm/research.md) · [部署操作](deployment.md) · [代码质量](code_quality.md) · [评审记录](code_review.md)
 
@@ -8,7 +8,7 @@
 
 ```mermaid
 flowchart TD
-  U["组员浏览器 · /workspace"] -->|"HTTPS · Basic 认证"| G
+  U["组员浏览器 · /workspace"] -->|"HTTPS · 原版另有小组口令"| G
   subgraph H["一台部署主机 · Docker Compose"]
     G["gateway · Nginx · 8443"] -->|"entry · 个人会话"| W["web · Next.js · 3000"]
     W -->|"storage · SQL"| D["db · PostgreSQL · 5432"]
@@ -16,6 +16,10 @@ flowchart TD
     W --> V1[("documents · 按账号存放原文")]
     D --> V2[("database · 身份表与个人 schema")]
     E --> V3[("sessions · 按账号存放会话与事件")]
+    S["snapshots · 仅公开测试版"] -->|"取任务、导出数据库"| D
+    S -->|"只读"| V1
+    S -->|"只读"| V3
+    S --> B[("服务器备份目录")]
   end
   W -. "期刊题录与摘要" .-> C["Crossref"]
   E -. "按需调用" .-> M["兼容接口的模型服务"]
@@ -25,10 +29,12 @@ flowchart TD
 
 ### 个人身份如何传到每次读写
 
-1. **入口。** Nginx 完成 HTTPS 与小组 HTTP Basic 认证。小组凭据只在网关核验，内部应用只收到匹配的个人会话 Cookie、页面会话标记及允许的请求头。持有小组口令的人可自行注册，网址和口令只分发给获准参加测试的成员。
-2. **个人会话。** [账户服务](../../code/frontend/src/lib/research/account/session.ts)用加盐 scrypt 校验密码。登录后，浏览器收到有效期 12 小时的 `__Host-OpenHai` Cookie，带 `Secure`、`HttpOnly` 和 `SameSite=Strict`。数据库保存会话令牌的摘要和失效时间。研究写请求还核对 `X-Session-Tag`，防止切换账号后旧标签页误写。
-3. **资料范围。** Web 从有效会话确定账号，通过 [AsyncLocalStorage](../../code/frontend/src/lib/research/account/scope.ts) 传递给数据库、文件和 RPC 访问逻辑。普通账号使用随机生成的 32 位小写十六进制标识。保留账号 `owner` 对应 `legacy`，沿用旧资料位置，首次注册需在部署主机取得认领码。它没有跨账号查阅入口。
-4. **模型与任务。** Web 从服务器固定的 ChatECNU、DeepSeek、OpenAI 三个提供商中解析地址。个人密钥经 [AES-256-GCM 加密](../../code/frontend/src/lib/research/account/credentials.ts)后存入数据库，绑定账号、提供商和模型名。Web 在请求时解密，内部 RPC 以顶层 `_account` 和 `_model` 传递，后者为本次配置或 `null`。普通账号缺少密钥时仍可阅读和批注。只有 `legacy` 未设置个人密钥时可使用部署配置。
+1. **入口。** 公开测试版使用[专属启动器](../../deploy/trial.py)，先在主机创建唯一管理员，再启动网关。浏览器直接注册、登录。原版仍在网关校验小组口令。两种模式只转发各自的会话 Cookie 和允许的请求头。
+2. **个人会话。** [账户服务](../../code/frontend/src/lib/research/account/session.ts)用加盐 scrypt 校验密码。登录后，浏览器收到默认 12 小时、选择保持登录后 7 天有效的会话 Cookie（公开测试版 `__Host-OpenHaiTrial`，原版 `__Host-OpenHai`），带 `Secure`、`HttpOnly` 和 `SameSite=Strict`。数据库保存会话令牌的摘要和失效时间。研究写请求还核对 `X-Session-Tag`，防止切换账号后旧标签页误写。
+3. **资料范围。** Web 从有效会话确定账号，通过 [AsyncLocalStorage](../../code/frontend/src/lib/research/account/scope.ts) 传递给数据库、文件和 RPC 访问逻辑。普通账号使用随机生成的 32 位小写十六进制标识。原版保留账号 `owner` 对应 `legacy`，沿用旧资料位置，首次注册需在部署主机取得认领码。它没有跨账号查阅入口。
+4. **管理权限。** [管理接口](../../code/frontend/src/lib/research/account/admin.ts)每次从数据库核验当前管理员身份和会话标记。注册只创建普通账户，注册和修改名额锁定同一设置行，避免最后一个名额被重复占用。停用和发放重置码撤销现有登录。密码重置完成后清空旧模型密钥。
+5. **用量与备份。** [上传控制](../../code/frontend/src/lib/research/account/quota.ts)按账户串行核算 PDF 增量。管理员提交固定备份任务，独立服务只读挂载原文与研究会话卷，将数据库导出与文件归档写入专用目录。Web 服务无权传入备份路径或主机命令。[备份边界与恢复](public-test.md)。
+6. **模型与任务。** Web 从服务器固定的 ChatECNU、DeepSeek、OpenAI 三个提供商中解析地址。个人密钥经 [AES-256-GCM 加密](../../code/frontend/src/lib/research/account/credentials.ts)后存入数据库，绑定账号、提供商和模型名。Web 在请求时解密，内部 RPC 以顶层 `_account` 和 `_model` 传递，后者为本次配置或 `null`。普通账号缺少密钥时仍可阅读和批注。只有 `legacy` 未设置个人密钥时可使用部署配置。
 
 同一实例共享应用进程、数据库角色和主机资源。隔离依赖应用校验、数据库命名空间和文件目录，维护主机与备份的人员仍属受信方。研究服务的内部 TCP 连接承载明文凭据，必须限制在专用网络中。不同保密级别的课题组宜分开部署。
 
@@ -89,7 +95,8 @@ sequenceDiagram
 
 | 任务 | 方法与路径 | 关键约束 |
 | --- | --- | --- |
-| 个人身份 | `GET /account`、`POST /account` | 查询个人会话与可选提供商。提交注册、登录或退出动作 |
+| 个人身份 | `GET /account`、`POST /account` | 查询个人会话与可选提供商。提交注册、登录、密码重置或退出动作 |
+| 管理员 | `GET /admin`、`POST /admin` | 读取账户状态、容量和最近事件。开关注册、修改限制、停用或启用账户、发放重置码及提交备份 |
 | 个人模型 | `PUT /account`、`DELETE /account` | 保存或移除个人密钥，响应仅返回配置状态、提供商、模型及账户信息。移除密钥保留账号和资料 |
 | 工作区加载 | `GET /`、`GET /health` | 加载时检查未完成的导入、清除及批注操作。健康状态另行读取 |
 | 文献入库 | `POST /papers`、`POST /papers/{id}/metadata` | 先解析和存档，再进行可选题录识别。上传返回文献、是否新增及版本 |

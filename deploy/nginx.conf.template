@@ -15,7 +15,7 @@ http {
     resolver 127.0.0.11 valid=15s ipv6=off;
     client_header_timeout 15s;
     client_body_timeout 45s;
-    keepalive_timeout 25s;
+    keepalive_timeout 60s;
     send_timeout 60s;
 
     map $http_host $known_host {
@@ -105,6 +105,8 @@ http {
     map "$status:$uri" $cache_policy {
         default "private, no-store";
         ~^200:/_next/static/ "private, max-age=31536000, immutable";
+        ~^200:/vendor/research-(?:cover|fonts)/ "private, max-age=86400";
+        ~^200:/offline/pdf/images/ "private, max-age=86400";
     }
     limit_conn_zone $uploads zone=pdf:1m;
     limit_conn_zone $binary_remote_addr zone=clients:4m;
@@ -115,6 +117,7 @@ http {
 
     server {
         listen 8443 ssl;
+        http2 on;
         server_name __HOST__;
         ssl_certificate /run/tls/fullchain.pem;
         ssl_certificate_key /run/tls/privkey.pem;
@@ -181,6 +184,16 @@ http {
         location = /manifest.webmanifest {
             default_type application/manifest+json;
             return 200 '{"name":"教研阅记","short_name":"教研阅记","start_url":"/workspace","display":"browser"}';
+        }
+        # Compress only public build assets. HTML, private API payloads and PDF
+        # byte ranges bypass the filter, retaining their original lengths.
+        location ^~ /_next/static/ {
+            gzip on;
+            gzip_vary on;
+            gzip_min_length 1024;
+            gzip_comp_level 5;
+            gzip_types text/css text/javascript application/javascript application/wasm image/svg+xml;
+            proxy_pass http://$upstream_app;
         }
         location = /_next/image { proxy_pass http://$upstream_app/logo.png; }
         location ~* ^/api/research/(?:settings/provider|backup|restore)(?:/|$) { return 404; }

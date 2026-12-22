@@ -56,6 +56,7 @@ export function ReaderSelectionBar({
       <span className={styles.page}>第 {selection.page} 页选文</span>
       <div className={styles.actions}>
         <button
+          onMouseDown={(event) => event.preventDefault()}
           onClick={onHighlight}
           disabled={saving || !selection.rects?.length}
         >

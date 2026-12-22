@@ -914,6 +914,32 @@
   display: inline;
 }
 
+/* Keep the fit-width control beside the page controls on a narrow reader. */
+@container (max-width: 620px) {
+  .root[data-compact="true"][data-simple-tools="true"] .toolbar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: 32px 32px;
+    gap: 2px;
+    flex-basis: 74px;
+    height: 74px;
+    max-height: 74px;
+  }
+  .root[data-compact="true"][data-simple-tools="true"] .toolbar .editorTools {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: max-content;
+  }
+  .root[data-compact="true"][data-simple-tools="true"]
+    .toolbarGroup:last-child {
+    grid-row: 1;
+    grid-column: 2;
+    margin-left: 0;
+    justify-content: flex-start;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}
 @container (max-width: 400px) {
   .root[data-compact="true"][data-simple-tools="true"]
     .toolbar

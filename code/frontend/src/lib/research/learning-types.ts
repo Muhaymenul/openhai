@@ -1,5 +1,21 @@
 import type { SourceRef } from "./types";
 
+export const DEFAULT_QUIZ_COUNT = 5;
+export const MAX_QUIZ_COUNT = 5;
+
+// Only use this to initialize a new request from an older saved quiz.
+// The saved run and any existing review deck keep their original size.
+export function initialQuizCount(previous?: number) {
+  return parseQuizCount(String(previous)) ?? DEFAULT_QUIZ_COUNT;
+}
+
+// Keep incomplete edits as strings rather than silently substituting a preset.
+export function parseQuizCount(value: string): number | undefined {
+  if (!/^[0-9]+$/.test(value)) return undefined;
+  const count = Number(value);
+  return count >= 1 && count <= MAX_QUIZ_COUNT ? count : undefined;
+}
+
 export type LearningSource =
   | { kind: "paper" }
   | { kind: "selection" }
@@ -11,7 +27,7 @@ export interface LearningRequest {
   source: LearningSource;
   detail?: "brief" | "example" | "deep";
   reflection?: string;
-  count?: 3 | 5 | 8;
+  count?: number;
 }
 
 export interface LearningMaterial {

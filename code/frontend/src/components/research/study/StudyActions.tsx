@@ -6,6 +6,8 @@ import { studyFrameworks, type StudyFramework } from "./frameworks";
 import { createStudyGenerationAction } from "./generation-action";
 import styles from "./study-actions.module.css";
 import { StudyMarkdown } from "./StudyMarkdown";
+import { DEFAULT_QUIZ_COUNT, parseQuizCount } from "@/lib/research/learning-types";
+import { QuizCountField } from "../learning/QuizCountField";
 
 export function StudyActions({
   active,
@@ -18,6 +20,9 @@ export function StudyActions({
   const [framework, setFramework] = useState<StudyFramework>("cornell");
   const [generate] = useState(createStudyGenerationAction);
   const current = studyFrameworks[framework];
+  const [countText, setCountText] = useState(String(DEFAULT_QUIZ_COUNT));
+  const count = parseQuizCount(countText);
+  const invalidCount = framework === "recall" && count === undefined;
   return (
     <section
       className={styles.actions}
@@ -51,6 +56,13 @@ export function StudyActions({
           {current.output}
         </p>
       </div>
+      {framework === "recall" && (
+        <QuizCountField
+          value={countText}
+          onChange={setCountText}
+          disabled={active}
+        />
+      )}
       <div className={styles.footer}>
         <details className={styles.examples}>
           <summary>
@@ -78,8 +90,8 @@ export function StudyActions({
         <button
           className={styles.generate}
           type="button"
-          disabled={active}
-          onClick={() => generate(framework, active, onGenerate)}
+          disabled={active || invalidCount}
+          onClick={() => generate(framework, active, onGenerate, count)}
           data-study-generate={framework}
         >
           <Sparkles size={13} aria-hidden="true" />

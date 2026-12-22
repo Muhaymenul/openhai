@@ -1,6 +1,12 @@
 "use client";
 
+import { DEFAULT_RESEARCH_TOPIC } from "@/lib/research/settings";
+import { READER_LAYOUT_KEY } from "./reader-layout/layout-preferences";
+import { READER_TEXT_SIZE_KEY } from "./study/ReaderTextSize";
 import { StudyMarkdown } from "./study/StudyMarkdown";
+import { ArchivedReport } from "./qa/CardReviewPanel";
+import { currentReport, isPaperReport } from "./qa/paper-report";
+import { readerError } from "./qa/reader-actions";
 import { AccountMenu, useAccountUser } from "./account/AccountGate";
 import { studyLabel } from "./study/frameworks";
 import type {
@@ -22,6 +28,7 @@ import {
   GraduationCap,
   LoaderCircle,
   RefreshCw,
+  RotateCcw,
   Search,
   Settings,
   ShieldCheck,
@@ -203,19 +210,27 @@ export function SearchView({
 }
 
 export function TasksSettings({
+  initialTab = "tasks",
+  returnPaper,
   history,
   papers,
   onRefresh,
   onOpenSource,
   notify,
 }: {
+  initialTab?: "tasks" | "settings";
+  returnPaper?: ResearchPaper;
   history: ResearchRun[];
   papers: ResearchPaper[];
   onRefresh(): Promise<void>;
   onOpenSource(source: SourceRef): void;
   notify(message: string, error?: boolean): void;
 }) {
-  const [tab, setTab] = useState("tasks");
+  const [tab, setTab] = useState<"tasks" | "settings" | "planner">(initialTab);
+  const [saving, setSaving] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [loadFailed, setLoadFailed] = useState(false);
   const user = useAccountUser();
   const [settings, setSettings] = useState<ResearchSettings | null>(null);
   const [health, setHealth] = useState<Health | null>(null);
@@ -223,16 +238,25 @@ export function TasksSettings({
   const [selected, setSelected] = useState<ResearchRun | null>(null);
   const [topic, setTopic] = useState("");
   useEffect(() => {
+    let active = true;
     void researchApi<{ settings: ResearchSettings; health: Health }>(
       "/settings",
     )
       .then((result) => {
+        if (!active) return;
         setSettings(result.settings);
         setHealth(result.health);
         setTopic(result.settings.defaultTopic);
       })
-      .catch((error: unknown) => notify(errorText(error), true));
-  }, [notify]);
+      .catch((error: unknown) => {
+        if (!active) return;
+        setLoadFailed(true);
+        notify(errorText(error), true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [notify, loadAttempt]);
   async function check() {
     setChecking(true);
     try {
@@ -253,20 +277,52 @@ export function TasksSettings({
       setChecking(false);
     }
   }
-  async function saveSettings() {
+  async function saveSettings(reset = false) {
+    if (saving || !settings) return;
+    setSaving(true);
     try {
       const result = await patchJson<{ settings: ResearchSettings }>(
         "/settings",
-        { defaultTopic: topic, version: settings?.version },
+        {
+          defaultTopic: reset ? DEFAULT_RESEARCH_TOPIC : topic.trim(),
+          version: settings.version,
+        },
       );
       setSettings(result.settings);
-      notify("工作区偏好已保存。");
+      setTopic(result.settings.defaultTopic);
+      if (reset) {
+        setConfirmReset(false);
+        try {
+          window.localStorage.removeItem(READER_LAYOUT_KEY);
+          window.localStorage.removeItem(READER_TEXT_SIZE_KEY);
+        } catch {
+          notify(
+            "默认研究主题已恢复。浏览器阻止更改本机阅读偏好，请在阅读器内调整。",
+            true,
+          );
+          return;
+        }
+      }
+      notify(reset ? "已恢复默认主题和本机阅读偏好。" : "工作区偏好已保存。");
     } catch (error) {
       notify(errorText(error), true);
+    } finally {
+      setSaving(false);
     }
   }
   return (
     <div className={styles.standardPage}>
+      {returnPaper && (
+        <button
+          type="button"
+          title={returnPaper.title}
+          className={styles.returnToPaper}
+          onClick={() => onOpenSource({ paperId: returnPaper.id })}
+        >
+          <BookOpen size={16} />
+          返回阅读<span>{returnPaper.title}</span>
+        </button>
+      )}
       <div className={styles.pageHeading}>
         <div>
           <h1>任务与设置</h1>
@@ -283,6 +339,7 @@ export function TasksSettings({
       <div className={styles.scopeTabs}>
         <button
           className={tab === "tasks" ? styles.scopeActive : ""}
+          aria-pressed={tab === "tasks"}
           onClick={() => setTab("tasks")}
         >
           <Activity size={16} />
@@ -290,6 +347,7 @@ export function TasksSettings({
         </button>
         <button
           className={tab === "settings" ? styles.scopeActive : ""}
+          aria-pressed={tab === "settings"}
           onClick={() => setTab("settings")}
         >
           <Settings size={16} />
@@ -297,6 +355,7 @@ export function TasksSettings({
         </button>
         <button
           className={tab === "planner" ? styles.scopeActive : ""}
+          aria-pressed={tab === "planner"}
           onClick={() => setTab("planner")}
         >
           <Clock3 size={16} />
@@ -364,7 +423,7 @@ export function TasksSettings({
             <EmptyState
               icon={<Activity size={24} />}
               title="暂无分析任务"
-              description=""
+              description="从文献库打开一篇论文，向阅读助手提问后，就能在这里查看处理进度。"
             />
           )}
         </div>
@@ -388,20 +447,23 @@ export function TasksSettings({
                   <dt>当前模型</dt>
                   <dd>
                     {user && !user.configured
-                      ? user.legacy ? "沿用部署配置" : "未设置"
-                      : user?.model || health?.model || settings?.model || "尚未载入"}
+                      ? user.legacy
+                        ? "沿用部署配置"
+                        : "未设置"
+                      : user?.model ||
+                        health?.model ||
+                        settings?.model ||
+                        "尚未载入"}
                   </dd>
-                </div>
-                <div>
-                  <dt>分析核心</dt>
-                  <dd>PaperFlow</dd>
                 </div>
                 <div>
                   <dt>模型配置</dt>
                   <dd>
                     {(user?.configured ?? health?.configured)
                       ? "已配置"
-                      : user?.legacy ? "使用部署配置" : "待配置"}
+                      : user?.legacy
+                        ? "使用部署配置"
+                        : "待配置"}
                   </dd>
                 </div>
               </dl>
@@ -423,17 +485,69 @@ export function TasksSettings({
                 默认研究主题
                 <input
                   value={topic}
+                  maxLength={500}
+                  disabled={!settings || saving}
                   onChange={(event) => setTopic(event.target.value)}
-                  placeholder="我的教育研究"
+                  placeholder={DEFAULT_RESEARCH_TOPIC}
                 />
               </label>
-              <button
-                className={styles.secondaryButton}
-                onClick={() => void saveSettings()}
-              >
-                <Check size={14} />
-                保存偏好
-              </button>
+              {loadFailed ? (
+                <button
+                  type="button"
+                  className={styles.secondaryButton}
+                  onClick={() => {
+                    setLoadFailed(false);
+                    setLoadAttempt((n) => n + 1);
+                  }}
+                >
+                  重新加载偏好
+                </button>
+              ) : !settings ? (
+                <p role="status">正在读取偏好…</p>
+              ) : (
+                <>
+                  <p className={styles.preferenceHint}>
+                    {topic.trim()
+                      ? "新导入的论文未指定主题时使用此项。已有论文的主题不变。"
+                      : "请填写主题，或恢复默认设置。"}
+                  </p>
+                  <div className={styles.preferenceActions}>
+                    <button
+                      type="button"
+                      className={styles.primaryButton}
+                      disabled={
+                        saving ||
+                        !topic.trim() ||
+                        topic.trim() === settings.defaultTopic
+                      }
+                      onClick={() => void saveSettings()}
+                    >
+                      <Check size={15} />
+                      {saving && !confirmReset ? "正在保存…" : "保存偏好"}
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.secondaryButton}
+                      disabled={saving}
+                      onClick={() => setConfirmReset(true)}
+                    >
+                      <RotateCcw size={15} />
+                      恢复默认设置
+                    </button>
+                    {returnPaper && (
+                      <button
+                        type="button"
+                        className={styles.skipToQuestion}
+                        onClick={() =>
+                          onOpenSource({ paperId: returnPaper.id })
+                        }
+                      >
+                        返回阅读
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
               <div className={styles.dataLocation}>
                 <span>数据保存位置</span>
                 <code>服务器个人工作区</code>
@@ -464,6 +578,40 @@ export function TasksSettings({
           </section>
         </div>
       )}
+      {confirmReset && (
+        <Modal
+          title="恢复默认设置？"
+          onClose={() => {
+            if (!saving) setConfirmReset(false);
+          }}
+        >
+          <div className={styles.modalBody}>
+            <p>
+              默认主题将恢复为“{DEFAULT_RESEARCH_TOPIC}
+              ”，本机阅读区将恢复默认分栏，助手字号调回中号。
+            </p>
+            <p>已有论文、笔记、对话与个人模型密钥都会保留。</p>
+          </div>
+          <div className={styles.modalFooter}>
+            <button
+              type="button"
+              className={styles.secondaryButton}
+              disabled={saving}
+              onClick={() => setConfirmReset(false)}
+            >
+              取消
+            </button>
+            <button
+              type="button"
+              className={styles.primaryButton}
+              disabled={saving}
+              onClick={() => void saveSettings(true)}
+            >
+              {saving ? "正在恢复…" : "确认恢复"}
+            </button>
+          </div>
+        </Modal>
+      )}
       {selected && (
         <Modal
           title={runLabels[selected.status]}
@@ -476,11 +624,32 @@ export function TasksSettings({
           <div className={styles.modalBody}>
             <h3>{studyLabel(selected.question) ?? selected.question}</h3>
             <div className={styles.articleBody}>
-              <StudyMarkdown
-                content={
-                  selected.answer || selected.error || "任务还没有生成结果。"
-                }
-              />
+              {isPaperReport(selected.mode) &&
+              !currentReport(
+                selected,
+                selected.paperId,
+                papers.find(
+                  (item) => item.id === selected.paperId && !item.trashedAt,
+                )?.contentRevision,
+              ) ? (
+                selected.status === "completed" ? (
+                  <ArchivedReport key={selected.id} run={selected} />
+                ) : (
+                  <p>
+                    {selected.error
+                      ? readerError(selected.error)
+                      : isRunActive(selected)
+                        ? "正在生成并核对原文，完成后可查看结果。"
+                        : "本次没有生成可核验的内容。"}
+                  </p>
+                )
+              ) : (
+                <StudyMarkdown
+                  content={
+                    selected.answer || selected.error || "任务还没有生成结果。"
+                  }
+                />
+              )}
             </div>
             <button
               className={styles.secondaryButton}

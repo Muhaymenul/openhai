@@ -71,7 +71,7 @@ def ensure_images(root):
     return load_images()
 
 
-def upgrade_gateway(root):
+def upgrade_gateway(root, *, trial_url=None):
     """Migrate only an exact, rendered copy of the previous stock gateway."""
     live = root / "config/nginx.conf"
     pending = root / "config/gateway-rebind"
@@ -80,7 +80,7 @@ def upgrade_gateway(root):
     current = live.read_text("utf8")
     if pending.is_file() and pending.read_text("ascii") == hashlib.sha256(current.encode()).hexdigest():
         return True  # An interrupted run installed the new file but did not rebind the gateway.
-    site, _ = installed_address(root)
+    site = trial_url or installed_address(root)[0]
     authority = site.removeprefix("https://").removesuffix("/workspace")
     host = authority.partition(":")[0]
     if "__HOST__" in current or "__AUTHORITY__" in current:
@@ -88,13 +88,20 @@ def upgrade_gateway(root):
     original = (current.replace(f"https://{authority}", "https://__AUTHORITY__")
                        .replace(f'"{authority}" 1;', '"__AUTHORITY__" 1;')
                        .replace(f"server_name {host};", "server_name __HOST__;"))
-    if hashlib.sha256(original.encode()).hexdigest() not in {
+    # Only update a byte-for-byte stock config for this access mode.
+    previous = {
         LEGACY_GATEWAY_SHA256, "3fff03a180f0f747a2eb5eb0fadc2121d7f52f5055cb3c779726ffcce5db62ba",
-    }:
+        "87807727da857959076b16836645f96bfc515ddc0fecf419cb3230156905b9ad",
+    }
+    if trial_url:
+        previous = {"443f539cfe09325e46df42c4af776de505ce68a2a24054633321bcf42b86725e"}
+    if hashlib.sha256(original.encode()).hexdigest() not in previous:
         return False
     template = (ROOT / "deploy/nginx.conf.template").read_text("utf8")
     if "__AUTHORITY__" not in template or "__HOST__" not in template:
         raise ValueError("新版网关模板缺少域名占位，已保留原有配置。")
+    if trial_url:
+        template = trial_gateway(template)
     updated = template.replace("__AUTHORITY__", authority).replace("__HOST__", host)
     if updated == current:
         return False
@@ -119,7 +126,7 @@ def start_services(root, project=None, loaded=None):
     # Stale shell settings must not expose a loopback install or change DB credentials.
     env = os.environ.copy()
     for key in ("BIND_IP", "HTTPS_PORT", "DB_ADMIN_PASSWORD", "DB_PASSWORD", "RPC_TOKEN",
-                "COMPOSE_FILE", "COMPOSE_ENV_FILES", "COMPOSE_DISABLE_ENV_FILE"):
+                "COMPOSE_FILE", "COMPOSE_PROFILES", "OPENHAI_ACCESS", "COMPOSE_ENV_FILES", "COMPOSE_DISABLE_ENV_FILE"):
         env.pop(key, None)
     # Servers keep the project's name from Compose, including COMPOSE_PROJECT_NAME in .env.
     compose = ["docker", "compose"]
@@ -149,6 +156,8 @@ def check_new_project(project):
 def installed_address(root, public=None):
     """Read the effective, non-secret access details from generated files."""
     config = root / "config"
+    if (config / "trial").exists():
+        raise ValueError("公开测试实例请通过 deploy/trial.py 启动。")
     if not all((config / f).is_file() for f in ("nginx.conf", "auth/users", "model.env",
                                                  "tls/fullchain.pem", "tls/privkey.pem")):
         raise ValueError("配置不完整，请从备份找回 config 文件夹，避免覆盖现有数据。")
@@ -249,7 +258,7 @@ def password_bytes():
 
 def validate_password(first, again):
     raw = first.encode("utf8")
-    if len(first) < 12 or len(raw) > 128 or not first.isprintable():
+    if not first.strip() or len(first) < 12 or len(raw) > 128 or not first.isprintable():
         raise ValueError("密码需要至少 12 个可打印字符，最长 128 字节。")
     if not hmac.compare_digest(raw, again.encode("utf8")):
         raise ValueError("两次输入的密码不同。")
@@ -313,7 +322,16 @@ def grant(path, gid, mode):
         path.chmod(mode)
 
 
-def initialize(args, root=ROOT, password_source=password_bytes):
+def trial_gateway(rendered):
+    # Only a new, explicitly selected installation can omit the shared password.
+    old = '        auth_basic "OpenHai";\n        auth_basic_user_file /run/auth/users;'
+    if rendered.count(old) != 1:
+        raise ValueError("公开测试网关模板不匹配。")
+    rendered = rendered.replace("__Host-OpenHai=", "__Host-OpenHaiTrial=")
+    return rendered.replace(old, '        auth_basic off;\n        add_header X-Robots-Tag "noindex, nofollow" always;')
+
+
+def initialize(args, root=ROOT, password_source=password_bytes, *, trial_project=None):
     host, port = domain_and_port(args)
     if not re.fullmatch(r"[a-zA-Z0-9_.-]{1,48}", args.username):
         raise ValueError("用户名可使用英文字母、数字、点、下划线与连字符，最长 48 位。")
@@ -322,12 +340,16 @@ def initialize(args, root=ROOT, password_source=password_bytes):
         raise ValueError("检测到已有配置，初始化已取消。现有实例请用 docker compose up -d --no-build --wait。")
     if os.name == "posix" and os.geteuid() != 0:
         raise ValueError("在 Linux 上请用 sudo 运行初始化以设置服务组权限。")
-    password = password_source()
+    if trial_project and not re.fullmatch(r"openhai-trial(?:-[a-z0-9]+)?", trial_project):
+        raise ValueError("无效的公开测试项目名。")
+    password = None if trial_project else password_source()
     authority = host if port == 443 else f"{host}:{port}"
     template = (root / "deploy/nginx.conf.template").read_text("utf8")
     if "__AUTHORITY__" not in template or "__HOST__" not in template:
         raise ValueError("网关模板缺少域名占位。")
     rendered = template.replace("__AUTHORITY__", authority).replace("__HOST__", host)
+    if trial_project:
+        rendered = trial_gateway(rendered)
     config.mkdir(mode=0o700)
     try:
         if os.name == "nt":
@@ -337,11 +359,15 @@ def initialize(args, root=ROOT, password_source=password_bytes):
         tls.mkdir(mode=0o700)
         auth.mkdir(mode=0o700)
         cert, key = tls_files(tls, host, args)
-        hashed = openssl(tls, "passwd", "-6", "-stdin", data=password + b"\n")
-        if not re.fullmatch(rb"\$6\$[./A-Za-z0-9]{1,16}\$[./A-Za-z0-9]{86}", hashed):
-            raise ValueError("密码摘要格式错误。")
         users = auth / "users"
-        users.write_bytes(args.username.encode("ascii") + b":" + hashed + b"\n")
+        if trial_project:
+            (config / "trial").write_text(trial_project, encoding="ascii")
+            users.touch()
+        else:
+            hashed = openssl(tls, "passwd", "-6", "-stdin", data=password + b"\n")
+            if not re.fullmatch(rb"\$6\$[./A-Za-z0-9]{1,16}\$[./A-Za-z0-9]{86}", hashed):
+                raise ValueError("密码摘要格式错误。")
+            users.write_bytes(args.username.encode("ascii") + b":" + hashed + b"\n")
         nginx = config / "nginx.conf"
         nginx.write_bytes(rendered.encode("utf8"))
         model = config / "model.env"
@@ -356,6 +382,8 @@ def initialize(args, root=ROOT, password_source=password_bytes):
         with os.fdopen(os.open(pending, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600),
                        "w", newline="\n", encoding="ascii") as stream:
             stream.write(f"BIND_IP={'0.0.0.0' if args.public else '127.0.0.1'}\nHTTPS_PORT={port}\n")
+            if trial_project:
+                stream.write(f"COMPOSE_PROJECT_NAME={trial_project}\nCOMPOSE_PROFILES=trial\nOPENHAI_ACCESS=public-test\n")
             for name in ("DB_ADMIN_PASSWORD", "DB_PASSWORD", "RPC_TOKEN"):
                 stream.write(f"{name}={secrets.token_hex(32)}\n")
         if os.name == "nt":
@@ -368,7 +396,8 @@ def initialize(args, root=ROOT, password_source=password_bytes):
             env.unlink()
         shutil.rmtree(config)
         raise
-    print(f"初始化完成。账号 {args.username}，启动后访问 https://{authority}/workspace")
+    if not trial_project:
+        print(f"初始化完成。账号 {args.username}，启动后访问 https://{authority}/workspace")
 
 
 def renew(root=ROOT, cert=None, key=None):

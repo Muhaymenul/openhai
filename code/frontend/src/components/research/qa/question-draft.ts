@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { questionPolicy } from "@/lib/research/question-policy";
 import { idSchema, runSchema } from "@/lib/research/schemas";
 import type { AnswerStyle, ResearchSelection } from "@/lib/research/types";
 
@@ -57,7 +58,8 @@ export function readQuestionDraft(
   if (
     !parsed.success ||
     parsed.data.paperId !== paperId ||
-    !parsed.data.question.trim()
+    !parsed.data.question.trim() ||
+    questionPolicy(parsed.data.question, parsed.data.selection).blocked
   )
     return null;
   const record = parsed.data;
@@ -85,7 +87,11 @@ export function writeQuestionDraft(
   input: QuestionInput,
 ) {
   const key = questionDraftKey(paperId);
-  if (!input.question.trim()) storage.removeItem(key);
+  if (
+    !input.question.trim() ||
+    questionPolicy(input.question, input.selection).blocked
+  )
+    storage.removeItem(key);
   else
     storage.setItem(
       key,

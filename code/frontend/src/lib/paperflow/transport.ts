@@ -1,6 +1,15 @@
+import { replaceSensitive } from "../research/question-policy";
 import net from "node:net";
 import { randomUUID } from "node:crypto";
 import { accountScope } from "../research/account/scope";
+
+export class ResearchGuardError extends Error {
+  constructor() {
+    super(
+      "已拦截超出权限或包含敏感信息的请求。请移除个人信息，改问已选论文中的内容。",
+    );
+  }
+}
 
 export function paperflowRpc<T>(
   method: string,
@@ -56,17 +65,24 @@ export function paperflowRpc<T>(
           const message = JSON.parse(line) as {
             id?: string;
             result?: T;
-            error?: { message?: string };
+            error?: { message?: string; code?: string };
           };
           if (message.id !== id) continue;
           if (message.error) {
+            if (message.error.code === "guardrail_blocked")
+              return finish(new ResearchGuardError());
             const raw = message.error.message || "PaperFlow 请求失败";
             const detail = account?.model
               ? raw.replaceAll(account.model.apiKey, "[已隐藏]")
               : raw;
             const safe = token ? detail.replaceAll(token, "[已隐藏]") : detail;
             return finish(
-              new Error(safe.replace(/sk-[A-Za-z0-9_-]+/g, "[已隐藏]")),
+              new Error(
+                (replaceSensitive(safe) ?? safe).replace(
+                  /sk-[A-Za-z0-9_-]+/g,
+                  "[已隐藏]",
+                ),
+              ),
             );
           }
           return finish(undefined, message.result);

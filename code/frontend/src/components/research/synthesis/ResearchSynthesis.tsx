@@ -2,6 +2,7 @@
 
 import { ArrowUpRight, BookOpenText, Network, Search } from "lucide-react";
 import { useState } from "react";
+import { replaceSensitive } from "@/lib/research/question-policy";
 import type {
   ResearchGraph,
   ResearchPaper,
@@ -120,6 +121,7 @@ export function ResearchSynthesis({
   notify,
 }: Props) {
   const [query, setQuery] = useState("");
+  const privateQuery = !!replaceSensitive(query);
   const [scope, setScope] = useState<string[]>([]);
   const [result, setResult] = useState<Synthesis | null>(null);
   const [view, setView] = useState<View>("hits");
@@ -146,7 +148,8 @@ export function ResearchSynthesis({
   );
 
   async function search(value: string) {
-    if (busy || !value.trim() || !available.length) return;
+    if (busy || !value.trim() || !available.length || replaceSensitive(value))
+      return;
     if (ids.length !== scope.length) {
       setScope(ids);
       setError("部分文献已移出文献库。请确认检索范围后再试。");
@@ -237,6 +240,8 @@ export function ResearchSynthesis({
         <input
           type="search"
           aria-label="检索主题或研究问题"
+          aria-invalid={privateQuery}
+          aria-describedby={privateQuery ? "private-query-note" : undefined}
           placeholder="例如，课堂反馈如何影响学习动机？"
           maxLength={160}
           value={query}
@@ -246,11 +251,16 @@ export function ResearchSynthesis({
         <button
           type="submit"
           className={styles.primary}
-          disabled={!available.length || !query.trim() || busy}
+          disabled={!available.length || !query.trim() || busy || privateQuery}
         >
           <Search size={17} /> 检索
         </button>
       </form>
+      {privateQuery && (
+        <p role="alert" id="private-query-note">
+          未发送。检索词可能含个人信息或密钥，请移除后再检索。
+        </p>
+      )}
       {!available.length ? (
         <p role="status">文献库还没有论文。请先上传带有可提取文字的 PDF。</p>
       ) : (

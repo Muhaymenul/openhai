@@ -3,7 +3,8 @@ import type {
   ResearchRun,
   SourceRef,
 } from "@/lib/research/types";
-import { responseSources } from "../../reader-context";
+import { answerSources } from "../../reader-context";
+import { isPaperReport } from "../paper-report";
 import { runContextMetadata } from "../run-context";
 
 export function discussionNote(
@@ -12,11 +13,10 @@ export function discussionNote(
   answer = run.answer,
 ) {
   const metadata = runContextMetadata(run);
-  const quote = run.selection?.quote || run.selection?.text;
-  const sources: SourceRef[] = responseSources(answer, {
-    ...paper,
-    contentRevision: run.contentRevision ?? paper.contentRevision,
-  });
+  const quote = isPaperReport(run.mode)
+    ? undefined
+    : run.selection?.quote || run.selection?.text;
+  const sources: SourceRef[] = answerSources(run, paper, answer);
   if (quote && run.selection)
     sources.unshift({
       paperId: paper.id,

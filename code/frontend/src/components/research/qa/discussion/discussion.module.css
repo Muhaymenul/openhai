@@ -67,9 +67,9 @@
 }
 .options small {
   display: block;
-  color: #7b857e;
+  color: #525c50;
   margin-top: 8px;
-  font-size: 11px;
+  font-size: 13px;
 }
 .optionTools {
   display: flex;
@@ -102,7 +102,7 @@
   color: #55715b;
   padding: 2px 5px;
   border-radius: 3px;
-  font-size: 11px;
+  font-size: 13px;
 }
 .chips button {
   display: inline-flex;
@@ -167,5 +167,74 @@
     width: calc(100vw - 32px);
     max-height: 60dvh;
     transform: translateY(-50%);
+  }
+}
+
+.actions,
+.recovery {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  font-size: 13px;
+  margin: 4px 0 8px;
+}
+.actions button,
+.recovery button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  background: transparent;
+  padding: 3px 1px;
+  border: 0;
+  color: #28593e;
+  font: inherit;
+  cursor: pointer;
+}
+.actions button:disabled,
+.recovery button:disabled {
+  opacity: 0.58;
+  cursor: default;
+}
+.actions button:hover,
+.recovery button:hover {
+  text-decoration: underline;
+}
+.actions button:focus-visible,
+.recovery button:focus-visible,
+.history :is(button, summary):focus-visible {
+  outline: 2px solid #24583d;
+  outline-offset: 1px;
+}
+.actions button:nth-last-child(-n + 2) {
+  color: #822f20;
+}
+.actions button:last-child {
+  margin-left: auto;
+  color: #884231;
+}
+.recovery {
+  padding: 7px 10px;
+  border-left: 3px solid #994621;
+  background: #fff7ef;
+  line-height: 1.55;
+  color: #713010;
+  overflow-wrap: anywhere;
+}
+.recovery span {
+  width: 100%;
+}
+.waiting {
+  display: block;
+  font-size: 12px;
+  color: #25553e;
+  line-height: 1.5;
+  margin-bottom: 4px;
+}
+@media (max-width: 750px) {
+  .actions button,
+  .recovery button {
+    min-height: 40px;
   }
 }

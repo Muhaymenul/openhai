@@ -2,12 +2,14 @@
 import type {
   AnswerStyle,
   ResearchMode,
+  ResearchRun,
   ResearchPaper,
   ResearchSelection,
 } from "@/lib/research/types";
 import { ArrowUpRight, BookOpen, FileText } from "lucide-react";
 import styles from "../styles";
 import controls from "./sources.module.css";
+import { currentReport, reportAction } from "../qa/paper-report";
 
 export function ReadingControls({
   paper,
@@ -16,6 +18,9 @@ export function ReadingControls({
   onSelection,
   active,
   empty,
+  run,
+  hasCard,
+  hasAnalysis,
   textLength,
   answerStyle = "grounded",
   selection,
@@ -27,11 +32,17 @@ export function ReadingControls({
   onSelection(ids: string[]): void;
   active: boolean;
   empty: boolean;
+  run?: ResearchRun | null;
+  hasCard: boolean;
+  hasAnalysis: boolean;
   textLength: number;
   answerStyle?: AnswerStyle;
   selection?: ResearchSelection | null;
   onRun(mode: ResearchMode, prompt?: string): void;
 }) {
+  const compact = !empty || !!selection;
+  const scope =
+    "仅使用当前论文。生成后核对原文和页码，并调用模型复核观点。若概括未写完整，最多重写一次，可能额外调用一次模型。";
   return (
     <>
       <details className={controls.sources} data-research-source-selector>
@@ -65,9 +76,11 @@ export function ReadingControls({
               </label>
             ),
           )}
-          <p>最多 4 篇；学习笔记和论文卡仅用当前论文。</p>
+          <p>提问最多选择 4 篇。论文卡、研究方法与学习笔记只使用当前论文。</p>
           {answerStyle === "grounded" && textLength > 100000 && (
-            <p>整篇分析使用前 10 万字符；后续内容可选中后提问。</p>
+            <p>
+              仅依据原文提问时，正文最多提供前 10 万字符。后续内容可选中后提问。
+            </p>
           )}
           {selectedIds.length > 1 && (
             <button
@@ -80,46 +93,38 @@ export function ReadingControls({
           )}
         </div>
       </details>
-      {empty && (
+      {empty && selection && (
         <div className={styles.aiWelcome}>
           <div className={styles.promptCards}>
             <button
-              onClick={() =>
-                selection
-                  ? onRun("ask", "请解释这段选文的含义。")
-                  : onRun("card")
-              }
+              type="button"
               disabled={active}
+              onClick={() => onRun("ask", "请解释这段选文的含义。")}
             >
               <FileText size={18} />
               <span>
-                <strong>
-                  {selection ? "解释这段选文" : "生成结构化论文卡"}
-                </strong>
+                <strong>解释这段选文</strong>
               </span>
               <ArrowUpRight size={14} />
             </button>
             <button
+              type="button"
+              disabled={active}
               onClick={() =>
                 onRun(
-                  selection ? "ask" : "analyze",
-                  selection
-                    ? answerStyle === "discussion"
-                      ? "请换一个易懂的例子解释这段选文。"
-                      : "请核对这段选文的证据和结论边界。"
-                    : "请解释这篇论文的研究设计、实验单位、证据和结论边界。",
+                  "ask",
+                  answerStyle === "discussion"
+                    ? "请换一个易懂的例子解释这段选文。"
+                    : "请核对这段选文的证据和结论边界。",
                 )
               }
-              disabled={active}
             >
               <BookOpen size={18} />
               <span>
                 <strong>
-                  {selection
-                    ? answerStyle === "discussion"
-                      ? "换个例子理解"
-                      : "核对这段的证据"
-                    : "梳理研究方法与证据"}
+                  {answerStyle === "discussion"
+                    ? "换个例子理解"
+                    : "核对这段的证据"}
                 </strong>
               </span>
               <ArrowUpRight size={14} />
@@ -127,6 +132,48 @@ export function ReadingControls({
           </div>
         </div>
       )}
+      <div
+        className={compact ? controls.cardAction : styles.aiWelcome}
+        role="group"
+        aria-label="当前论文分析"
+      >
+        <div className={compact ? controls.reportButtons : styles.promptCards}>
+          {(["card", "analyze"] as const).map((mode) => {
+            const Icon = mode === "card" ? FileText : BookOpen;
+            const label = reportAction(
+              mode,
+              mode === "card" ? hasCard : hasAnalysis,
+            );
+            return (
+              <button
+                key={mode}
+                type="button"
+                className={compact ? styles.secondaryButton : undefined}
+                disabled={active}
+                title={`《${paper.title}》 · ${scope}`}
+                onClick={() => onRun(mode)}
+              >
+                <Icon size={compact ? 14 : 18} />
+                {compact ? (
+                  label
+                ) : (
+                  <span>
+                    <strong>{label}</strong>
+                  </span>
+                )}
+                {!compact && <ArrowUpRight size={14} />}
+              </button>
+            );
+          })}
+        </div>
+        <small className={controls.scope}>{scope}</small>
+        {run && currentReport(run, paper.id, paper.contentRevision) && (
+          <span>
+            已核对题名和 {run.cardEvidence?.quotes} 条逐页引文
+            {run.contextSummary?.truncated ? " · 基于原文节选" : ""}
+          </span>
+        )}
+      </div>
     </>
   );
 }

@@ -13,6 +13,7 @@ export function ReaderCommentDialog({
   quote,
   proposal,
   saving,
+  unconfirmed,
   onPage,
   onText,
   onClose,
@@ -24,6 +25,7 @@ export function ReaderCommentDialog({
   quote?: string;
   proposal: boolean;
   saving: boolean;
+  unconfirmed: boolean;
   onPage(page: number): void;
   onText(text: string): void;
   onClose(): void;
@@ -70,6 +72,11 @@ export function ReaderCommentDialog({
             </button>
           </div>
         )}
+        {unconfirmed && (
+          <div className={commentStyles.discard} role="alert">
+            暂时无法确认评论是否已保存。原文与想法仍在本页，恢复连接后请重试保存。
+          </div>
+        )}
         <div className={commentStyles.location}>
           <span>
             第 {page} 页{quote ? " · 已关联选文" : ""}
@@ -83,7 +90,7 @@ export function ReaderCommentDialog({
                   aria-label="评论页码"
                   value={page}
                   onChange={(event) => onPage(Number(event.target.value))}
-                  disabled={saving}
+                  disabled={saving || unconfirmed}
                 >
                   {Array.from(
                     { length: Math.max(1, pageCount) },
@@ -113,6 +120,7 @@ export function ReaderCommentDialog({
             value={text}
             onChange={(event) => onText(event.target.value)}
             maxLength={10000}
+            readOnly={unconfirmed}
             disabled={saving}
             placeholder="写下想法或疑问…"
           />
@@ -133,7 +141,7 @@ export function ReaderCommentDialog({
           onClick={onSave}
         >
           <Check size={15} />
-          {saving ? "保存中…" : "保存想法"}
+          {saving ? "保存中…" : unconfirmed ? "重试保存" : "保存想法"}
         </button>
       </div>
     </Modal>

@@ -6,7 +6,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
   title: "教研阅记 · PaperFlow × Papernook",
-  description: "小组共享文献、原文批注、研究笔记与可追溯知识图谱。",
+  description: "个人文献库、原文批注、研究笔记与可追溯知识图谱。",
   icons: {
     icon: [{ url: "/icon.svg?v=papernook-1", type: "image/svg+xml" }],
     shortcut: "/icon.svg?v=papernook-1",

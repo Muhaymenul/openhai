@@ -17,6 +17,7 @@ import {
   Plus,
   Save,
   Search,
+  Trash2,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { displayDate, errorText, noteLabels } from "./api";
@@ -34,12 +35,13 @@ import {
   NoteDraftStatus,
   NoteLeaveConfirm,
 } from "./learning/NoteDraftFeedback";
+import { DeleteNoteDialog } from "./learning/DeleteDialog";
 import { useNoteEditor } from "./learning/use-note-editor";
 import { NoteMathTools } from "./learning/NoteMathTools";
 import { RememberButton } from "./memory/RememberButton";
 
 export function ResearchNotes({
-  notes,
+  notes: savedNotes,
   papers,
   initialNoteId,
   onRefresh,
@@ -55,6 +57,13 @@ export function ResearchNotes({
   onReview(note: ResearchNote): void | Promise<void>;
   notify(message: string, error?: boolean): void;
 }) {
+  const [deleting, setDeleting] = useState<ResearchNote | null>(null);
+  // A failed refresh must not bring a confirmed deletion back into the editor.
+  const [removed, setRemoved] = useState<string[]>([]);
+  const notes = useMemo(
+    () => savedNotes.filter((note) => !removed.includes(note.id)),
+    [savedNotes, removed],
+  );
   // The parent remounts only for explicit note navigation; snapshot refreshes
   // must never replace the user's in-progress editor contents.
   const initialNote = initialNoteId
@@ -93,7 +102,8 @@ export function ResearchNotes({
     [notes, query],
   );
   const dirty = editor.unsaved;
-  const disabled = saving || reviewing || !editor.ready || editor.blocked;
+  const disabled =
+    saving || reviewing || !!deleting || !editor.ready || editor.blocked;
 
   function select(note?: ResearchNote) {
     if (disabled) return;
@@ -122,7 +132,7 @@ export function ResearchNotes({
     action();
   }
   async function save(confirmed = false, asNew = false) {
-    if (reviewing) return;
+    if (reviewing || deleting) return;
     if (paperId && !papers.some((paper) => paper.id === paperId)) {
       notify(
         "关联文献已移出文献库，请恢复文献后保存。当前编辑内容已保留。",
@@ -149,6 +159,7 @@ export function ResearchNotes({
         event.preventDefault();
         if (
           !reviewing &&
+          !deleting &&
           papers.some((paper) => paper.id === editor.model.paperId)
         )
           void editor.save({
@@ -161,7 +172,7 @@ export function ResearchNotes({
     };
     window.addEventListener("keydown", keydown);
     return () => window.removeEventListener("keydown", keydown);
-  }, [editor, reviewing, papers, onRefresh, notify]);
+  }, [editor, reviewing, deleting, papers, onRefresh, notify]);
   const paper = papers.find((entry) => entry.id === paperId);
   const paperUnavailable = !!paperId && !paper;
   async function review() {
@@ -302,6 +313,17 @@ export function ResearchNotes({
               <span className={styles.mutedSmall}>
                 <NoteDraftStatus editor={editor} />
               </span>
+              {active && (
+                <button
+                  type="button"
+                  className={styles.textButton}
+                  disabled={disabled || active.version !== editor.model.version}
+                  onClick={() => setDeleting(active)}
+                >
+                  <Trash2 size={14} />
+                  删除笔记
+                </button>
+              )}
               <button
                 className={styles.secondaryButton}
                 onClick={() => void review()}
@@ -347,6 +369,7 @@ export function ResearchNotes({
           </div>
           <div className={styles.editorInner}>
             <NoteDraftFeedback
+              onRetrySave={(confirmed) => void save(confirmed)}
               editor={editor}
               onSaveCopy={() => void save(false, true)}
             />
@@ -468,6 +491,23 @@ export function ResearchNotes({
           </footer>
         </section>
       </div>
+      {deleting && (
+        <DeleteNoteDialog
+          note={deleting}
+          notify={notify}
+          onClose={() => setDeleting(null)}
+          onDeleted={async (id) => {
+            setRemoved((previous) => [...previous, id]);
+            setPendingLeave(null);
+            setPreview(false);
+            const next = filtered.find((note) => note.id !== id);
+            await editor.open(
+              next ? editableNote(next) : empty("manual-" + crypto.randomUUID()),
+            );
+            await onRefresh();
+          }}
+        />
+      )}
       {trashOpen && (
         <PaperTrashModal
           onClose={() => setTrashOpen(false)}

@@ -53,3 +53,30 @@
   padding: 5px 10px;
   cursor: pointer;
 }
+
+.cardAction {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 14px;
+  font-size: 13px;
+  color: #48594f;
+  line-height: 1.6;
+}
+.reportButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.scope {
+  display: block;
+  font-size: 13px;
+  color: #48594f;
+  line-height: 1.55;
+  margin-top: 8px;
+}
+.cardAction .scope {
+  margin-top: 0;
+}

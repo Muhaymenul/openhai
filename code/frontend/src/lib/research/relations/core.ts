@@ -1,3 +1,4 @@
+import { questionPolicy } from "../question-policy";
 import { randomUUID } from "node:crypto";
 import { getResearchRun, startResearchRun } from "../paperflow-client";
 import { matchesPdfQuote } from "../pdf-quote";
@@ -72,34 +73,40 @@ export async function startPaperComparison(
   question: string,
 ): Promise<ResearchRun> {
   paperIdsSchema.parse(paperIds);
+  const check = questionPolicy(question);
+  if (check.blocked)
+    throw new ResearchError(check.title + "。" + check.message, 422);
   const state = await readWorkspace();
   const papers = paperIds.map((id) => paperById(id, state));
   const [primary, ...others] = papers;
-  const run = await startResearchRun({
-    paperId: primary.id,
-    sourcePaperIds: paperIds,
-    mode: "ask",
-    answerStyle: "discussion",
-    referenceConceptIds: [],
-    question: promptFor(paperIds, question),
-    context: {
-      paper: primary,
-      pages: paperPages(primary),
-      notes: [],
-      knowledge: [],
-      related: others.map((paper) => ({
-        paper,
-        pages: paperPages(paper),
+  const run = await startResearchRun(
+    {
+      paperId: primary.id,
+      sourcePaperIds: paperIds,
+      mode: "ask",
+      answerStyle: "discussion",
+      referenceConceptIds: [],
+      question: promptFor(paperIds, question),
+      context: {
+        paper: primary,
+        pages: paperPages(primary),
         notes: [],
-      })),
-      sourceDocuments: papers.map((paper) => ({
-        document_id: paper.id,
-        title: paper.title,
-        content_revision: paper.contentRevision,
-        pages: paperPages(paper),
-      })),
+        knowledge: [],
+        related: others.map((paper) => ({
+          paper,
+          pages: paperPages(paper),
+          notes: [],
+        })),
+        sourceDocuments: papers.map((paper) => ({
+          document_id: paper.id,
+          title: paper.title,
+          content_revision: paper.contentRevision,
+          pages: paperPages(paper),
+        })),
+      },
     },
-  });
+    "comparison",
+  );
   await mutateWorkspace((current) => {
     for (const paper of papers) {
       if (

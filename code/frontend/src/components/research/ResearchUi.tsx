@@ -93,19 +93,47 @@ export function Modal({
     const previous = document.activeElement;
     dialog.current?.focus();
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeRef.current();
+      const panel = dialog.current;
+      if (!panel || event.defaultPrevented) return;
+      const active = document.activeElement;
+      if (
+        active?.closest('dialog[open], [role="dialog"]') !== panel &&
+        active !== document.body
+      )
+        return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeRef.current();
+        return;
+      }
       if (event.key !== "Tab") return;
-      const elements = dialog.current?.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), input, textarea, select, a[href], [tabindex="0"]',
+      // Ignore the hidden file picker, inactive fields and disabled actions.
+      const elements = Array.from(
+        panel.querySelectorAll<HTMLElement>(
+          'button, input, textarea, select, a[href], summary, [tabindex="0"]',
+        ),
+      ).filter(
+        (item) =>
+          item.tabIndex >= 0 &&
+          !item.matches(":disabled") &&
+          item.getClientRects().length > 0 &&
+          getComputedStyle(item).visibility !== "hidden",
       );
-      if (!elements?.length) return;
+      if (!elements.length) {
+        event.preventDefault();
+        panel.focus();
+        return;
+      }
       const first = elements[0],
         last = elements[elements.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
+      if (
+        event.shiftKey &&
+        (active === first || active === panel || active === document.body)
+      ) {
         event.preventDefault();
         last.focus();
       }
-      if (!event.shiftKey && document.activeElement === last) {
+      if (!event.shiftKey && (active === last || active === document.body)) {
         event.preventDefault();
         first.focus();
       }

@@ -154,11 +154,45 @@ async function pdfMarks(paper: ResearchPaper) {
 }
 
 describe("quick selection highlighting through the research API", () => {
+  it("pins later PDF ranges to the bytes opened before a highlight", async () => {
+    const paper = await fixture();
+    const segments = ["papers", paper.id, "pdf"];
+    const url = "http://127.0.0.1:3000/api/research/" + segments.join("/");
+    const info = await handleResearchRequest(
+      new Request(url, { method: "HEAD" }),
+      segments,
+    );
+    expect(info.status).toBe(200);
+    const version = info.headers.get("etag")!;
+    expect(version).toBe(paper.pdfEtag);
+    const read = () =>
+      handleResearchRequest(
+        new Request(url, {
+          headers: { "if-match": version, range: "bytes=0-3" },
+        }),
+        segments,
+      );
+    const current = await read();
+    expect(current.status).toBe(206);
+    expect(await current.text()).toBe("%PDF");
+    const mark = await request<SavedAnnotation>(
+      ["annotations"],
+      "POST",
+      quickHighlight(paper, "pin-version"),
+    );
+    expect(mark.status).toBe(201);
+    expect((await read()).status).toBe(412);
+  });
+
   it("deduplicates a fragmented line and its subset even across zoom and color changes", async () => {
     const paper = await fixture();
     const first = await request<SavedAnnotation>(["annotations"], "POST", {
       ...quickHighlight(paper, "many-spans"),
-      rects: [[40, 698, 180, 714], [140, 698, 305, 714], [45, 698, 80, 714]],
+      rects: [
+        [40, 698, 180, 714],
+        [140, 698, 305, 714],
+        [45, 698, 80, 714],
+      ],
     });
     expect(first.status).toBe(201);
     expect((await pdfMarks(paper)).map((m) => m.rect)).toEqual([
@@ -166,11 +200,20 @@ describe("quick selection highlighting through the research API", () => {
     ]);
     const bytes = fs.readFileSync(paperPdfPath(paper));
     for (const quote of [QUOTE, "assessment"]) {
-      const result = await request<SavedAnnotation & {created: boolean}>(["annotations"], "POST", {
-        ...quickHighlight(first.value.paper, quote === QUOTE ? "zoom" : "subset"),
-        quote, color: "#e68228",
-        rects: quote === QUOTE ? [[39, 697, 306, 715]] : [[95, 697, 169, 715]],
-      });
+      const result = await request<SavedAnnotation & { created: boolean }>(
+        ["annotations"],
+        "POST",
+        {
+          ...quickHighlight(
+            first.value.paper,
+            quote === QUOTE ? "zoom" : "subset",
+          ),
+          quote,
+          color: "#e68228",
+          rects:
+            quote === QUOTE ? [[39, 697, 306, 715]] : [[95, 697, 169, 715]],
+        },
+      );
       expect(result.value.created).toBe(false);
       expect(result.value.annotation.id).toBe(first.value.annotation.id);
       expect(fs.readFileSync(paperPdfPath(paper)).equals(bytes)).toBe(true);
@@ -181,37 +224,62 @@ describe("quick selection highlighting through the research API", () => {
     const paper = await fixture(true);
     const original = await pdfMarks(paper);
     const first = await request<SavedAnnotation>(["annotations"], "POST", {
-      ...quickHighlight(paper, "older"), quote: "Formative assessment",
-      rects: [[40, 698, 180, 714]], comment: "Earlier note.",
+      ...quickHighlight(paper, "older"),
+      quote: "Formative assessment",
+      rects: [[40, 698, 180, 714]],
+      comment: "Earlier note.",
     });
-    const whole = [[95, 698, 240, 714], [40, 670, 105, 686]];
+    const whole = [
+      [95, 698, 240, 714],
+      [40, 670, 105, 686],
+    ];
     const next = await request<SavedAnnotation>(["annotations"], "POST", {
-      ...quickHighlight(first.value.paper, "later"), quote: "assessment informs\ninstruction.",
-      rects: whole, comment: "Later note.", color: "#e68228",
+      ...quickHighlight(first.value.paper, "later"),
+      quote: "assessment informs\ninstruction.",
+      rects: whole,
+      comment: "Later note.",
+      color: "#e68228",
     });
     expect(next.status).toBe(201);
-    const visible = async () => (await pdfMarks(paper))
-      .filter((mark) => mark.name === "jy-later" && mark.subtype === "/Highlight")
-      .map((mark) => mark.rect);
+    const visible = async () =>
+      (await pdfMarks(paper))
+        .filter(
+          (mark) => mark.name === "jy-later" && mark.subtype === "/Highlight",
+        )
+        .map((mark) => mark.rect);
     expect(await visible()).toEqual([[180, 698, 240, 714], whole[1]]);
-    const edited = await request<SavedAnnotation>(["annotations", "later"], "PATCH", {
-      version: next.value.annotation.version, pdfEtag: next.value.paper.pdfEtag,
-      comment: "Changed thought.",
-    });
+    const edited = await request<SavedAnnotation>(
+      ["annotations", "later"],
+      "PATCH",
+      {
+        version: next.value.annotation.version,
+        pdfEtag: next.value.paper.pdfEtag,
+        comment: "Changed thought.",
+      },
+    );
     expect(edited.value.annotation.rects).toEqual(whole);
     const removed = await request(["annotations", "older"], "DELETE", {
-      version: first.value.annotation.version, pdfEtag: edited.value.paper.pdfEtag,
+      version: first.value.annotation.version,
+      pdfEtag: edited.value.paper.pdfEtag,
     });
     expect(removed.status).toBe(200);
-    expect(await visible()).toEqual([[180, 698, 240, 714], whole[1], [95, 698, 180, 714]]);
+    expect(await visible()).toEqual([
+      [180, 698, 240, 714],
+      whole[1],
+      [95, 698, 180, 714],
+    ]);
     const detail = (await request<PaperDetail>(["papers", paper.id])).value;
     expect(detail.annotations).toHaveLength(1);
     expect(detail.annotations[0]).toMatchObject({
-      id: "later", quote: "assessment informs\ninstruction.", rects: whole, color: "#e68228",
+      id: "later",
+      quote: "assessment informs\ninstruction.",
+      rects: whole,
+      color: "#e68228",
       comment: "Changed thought.",
     });
     await request(["annotations", "later"], "DELETE", {
-      version: detail.annotations[0].version, pdfEtag: detail.paper.pdfEtag,
+      version: detail.annotations[0].version,
+      pdfEtag: detail.paper.pdfEtag,
     });
     expect(await pdfMarks(paper)).toEqual(original);
   });
@@ -219,18 +287,27 @@ describe("quick selection highlighting through the research API", () => {
   it("keeps a shorter comment attached to its own source and leaves the previous ink intact", async () => {
     const paper = await fixture();
     const first = await request<SavedAnnotation>(["annotations"], "POST", {
-      ...quickHighlight(paper, "broad"), rects: [[40, 698, 305, 714]],
+      ...quickHighlight(paper, "broad"),
+      rects: [[40, 698, 305, 714]],
     });
     const before = await pdfMarks(paper);
     const second = await request<SavedAnnotation>(["annotations"], "POST", {
-      ...quickHighlight(first.value.paper, "short"), quote: "assessment", comment: "Define this term.",
+      ...quickHighlight(first.value.paper, "short"),
+      quote: "assessment",
+      comment: "Define this term.",
       rects: [[95, 698, 169, 714]],
     });
     expect(second.status).toBe(201);
-    expect(second.value.annotation).toMatchObject({kind: "comment", quote: "assessment"});
-    expect((await pdfMarks(paper)).filter((m) => m.subtype === "/Highlight")).toEqual(before);
+    expect(second.value.annotation).toMatchObject({
+      kind: "comment",
+      quote: "assessment",
+    });
+    expect(
+      (await pdfMarks(paper)).filter((m) => m.subtype === "/Highlight"),
+    ).toEqual(before);
     await request(["annotations", "short"], "DELETE", {
-      version: second.value.annotation.version, pdfEtag: second.value.paper.pdfEtag,
+      version: second.value.annotation.version,
+      pdfEtag: second.value.paper.pdfEtag,
     });
     expect(await pdfMarks(paper)).toEqual(before);
   });
@@ -238,23 +315,28 @@ describe("quick selection highlighting through the research API", () => {
   it("undoes only the later extension and reuses the union of two existing marks", async () => {
     const paper = await fixture();
     const first = await request<SavedAnnotation>(["annotations"], "POST", {
-      ...quickHighlight(paper, "left"), rects: [[40, 698, 180, 714]],
+      ...quickHighlight(paper, "left"),
+      rects: [[40, 698, 180, 714]],
       quote: "Formative assessment",
     });
     const before = await pdfMarks(paper);
     const second = await request<SavedAnnotation>(["annotations"], "POST", {
-      ...quickHighlight(first.value.paper, "right"), rects: [[95, 698, 305, 714]],
+      ...quickHighlight(first.value.paper, "right"),
+      rects: [[95, 698, 305, 714]],
       quote: "assessment informs instruction.",
     });
-    const union = await request<{created: boolean}>(["annotations"], "POST", {
-      ...quickHighlight(second.value.paper, "union"), rects: [[40, 698, 305, 714]],
+    const union = await request<{ created: boolean }>(["annotations"], "POST", {
+      ...quickHighlight(second.value.paper, "union"),
+      rects: [[40, 698, 305, 714]],
     });
     expect(union.value.created).toBe(false);
     expect((await pdfMarks(paper)).map((m) => m.rect)).toEqual([
-      [40, 698, 180, 714], [180, 698, 305, 714],
+      [40, 698, 180, 714],
+      [180, 698, 305, 714],
     ]);
     const undo = await request(["annotations", "right"], "DELETE", {
-      version: second.value.annotation.version, pdfEtag: second.value.paper.pdfEtag,
+      version: second.value.annotation.version,
+      pdfEtag: second.value.paper.pdfEtag,
     });
     expect(undo.status).toBe(200);
     expect(await pdfMarks(paper)).toEqual(before);

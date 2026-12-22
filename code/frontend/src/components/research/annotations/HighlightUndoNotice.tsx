@@ -3,14 +3,43 @@ import styles from "./selection.module.css";
 export function HighlightUndoNotice({
   notice,
   busy,
+  pendingPage,
+  unconfirmedPage,
+  onRetry,
   onUndo,
   onDismiss,
 }: {
   notice: HighlightNotice | null;
   busy: boolean;
+  pendingPage?: number;
+  unconfirmedPage?: number;
+  onRetry(): void;
   onUndo(): void;
   onDismiss(): void;
 }) {
+  if (pendingPage)
+    return (
+      <div className={styles.notice} role="status">
+        正在同步第 {pendingPage} 页高亮…
+      </div>
+    );
+  if (unconfirmedPage)
+    return (
+      <div className={styles.notice} role="alert">
+        <span>第 {unconfirmedPage} 页高亮待确认</span>
+        <button type="button" onClick={onRetry} disabled={busy}>
+          重试保存
+        </button>
+        <button
+          type="button"
+          className={styles.dismiss}
+          onClick={onDismiss}
+          aria-label="关闭提示并放弃重试本次高亮"
+        >
+          ×
+        </button>
+      </div>
+    );
   if (!notice) return null;
   return (
     <div className={styles.notice}>

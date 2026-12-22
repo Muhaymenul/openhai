@@ -4,6 +4,7 @@ import path from "node:path";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeIndex } from "@/lib/library/index-db";
+import { runAs } from "@/lib/research/account/scope";
 import { handleResearchRequest } from "@/lib/research/api";
 import { createResearchBackup } from "@/lib/research/backup";
 import {
@@ -132,6 +133,113 @@ async function newDeck(paper?: ResearchPaper) {
   expect(result.status).toBe(201);
   return { paper: current, run, input, deck: result.value.deck };
 }
+
+describe("deletion in the current account", () => {
+  it("removes one question without losing other ratings, resumes at the next item and drops only an empty deck", async () => {
+    const { deck, paper } = await newDeck();
+    const [first, second] = deck.questions;
+    const segments = ["review", deck.id, "question"];
+    const rated = await request<{ deck: ReviewDeck }>(
+      ["review", deck.id, "attempt"],
+      "PATCH",
+      {
+        questionId: second.id,
+        version: deck.version,
+        response: "Keep my explanation",
+        rating: "again",
+        actionId: "kept-attempt",
+      },
+    );
+    const input = { questionId: first.id, version: rated.value.deck.version };
+    expect((await request(segments, "DELETE", { version: input.version })).status)
+      .toBe(400);
+    expect((await request(segments, "DELETE", { ...input, version: 1 })).status)
+      .toBe(409);
+    expect((await request(segments, "DELETE", { ...input, questionId: "unknown" })).status)
+      .toBe(404);
+    expect((await request(["review", deck.id], "DELETE", input)).status)
+      .toBe(400);
+    expect((await getReviewDeck(deck.id)).questions).toHaveLength(2);
+    const result = await request<{ deck: ReviewDeck }>(segments, "DELETE", input);
+    expect(result.status).toBe(200);
+    const remaining = result.value.deck;
+    expect(remaining.version).toBe(input.version + 1);
+    expect(remaining.session.currentQuestionId).toBe(second.id);
+    expect(remaining.questions).toEqual([rated.value.deck.questions[1]]);
+    expect(await getReviewDeck(deck.id)).toEqual(remaining);
+    const last = await request(segments, "DELETE", {
+      questionId: second.id,
+      version: remaining.version,
+    });
+    expect(last).toEqual({ status: 200, value: { deck: null } });
+    expect(await listReviewDecks()).toEqual([]);
+    expect((await readWorkspace()).papers[0].id).toBe(paper.id);
+  });
+
+  it("rejects stale or foreign requests and allows an explicit fresh import after deleting a whole deck", async () => {
+    const { deck, paper, input } = await newDeck();
+    const note = await createNote({ paperId: paper.id, title: "Keep", body: "Unaffected" });
+    const deckPath = ["review", deck.id];
+    const notePath = ["notes", note.id];
+    const body = { version: deck.version };
+    await runAs({ id: "a".repeat(32), model: null }, async () => {
+      expect((await request(deckPath, "DELETE", body)).status).toBe(404);
+      expect((await request(notePath, "DELETE", { version: note.version })).status)
+        .toBe(404);
+    });
+    for (const route of [deckPath, notePath]) {
+      expect((await request(route, "DELETE", {})).status).toBe(400);
+      expect((await request(route, "DELETE", { version: 999 })).status).toBe(409);
+      expect((await request(route, "DELETE", body, "", "https://elsewhere.example")).status)
+        .toBe(403);
+    }
+    expect((await request(deckPath, "DELETE", body)).value).toEqual({ deck: null });
+    expect((await request(deckPath, "GET")).status).toBe(404);
+    expect((await readWorkspace()).notes).toEqual([note]);
+    const reimport = await request<{ deck: ReviewDeck }>(["review"], "POST", input);
+    expect(reimport.status).toBe(201);
+    expect(reimport.value.deck.id).not.toBe(deck.id);
+    expect(reimport.value.deck.questions).toHaveLength(2);
+  });
+
+  it("deletes note history, detaches its review set and prevents a delayed note save from reviving it", async () => {
+    const paper = await fixture();
+    const input = { paperId: paper.id, title: "Delete", body: "Old", actionId: "save-one" };
+    const old = await createNote(input);
+    const note = await updateNote(old.id, { version: old.version, body: "New" });
+    const keep = await createNote({ paperId: paper.id, title: "Keep", body: "Other" });
+    const deck = await createReviewDeck({
+      paperId: paper.id,
+      noteId: note.id,
+      noteVersion: note.version,
+      actionId: "deck-from-note",
+      questions: [
+        {
+          question: "Why?",
+          answer: "An explanation",
+          sources: [{ paperId: paper.id, noteId: note.id, quote: "From note" }],
+        },
+      ],
+    });
+    const segments = ["notes", note.id];
+    expect((await request([...segments, "history"], "DELETE", { version: note.version })).status)
+      .toBe(404);
+    expect(await request(segments, "DELETE", { version: note.version }))
+      .toEqual({ status: 200, value: { deleted: true } });
+    const state = await readWorkspace();
+    expect(state.notes).toEqual([keep]);
+    expect(state.noteHistory[note.id]).toBeUndefined();
+    expect((await request([...segments, "history"])).status).toBe(404);
+    const retained = await getReviewDeck(deck.id);
+    expect(retained.noteId).toBeUndefined();
+    expect(retained.noteVersion).toBeUndefined();
+    expect(retained.version).toBe(deck.version + 1);
+    expect(retained.stale).toBe(true);
+    expect(retained.questions[0]).toEqual({ ...deck.questions[0], sources: [] });
+    await expect(createNote(input)).rejects.toMatchObject({ status: 409 });
+    expect((await readWorkspace()).notes).toEqual([keep]);
+  });
+});
 
 describe("persistent, source-linked review workflow", () => {
   it("creates only explicit quiz questions from a completed current run and deduplicates creation", async () => {

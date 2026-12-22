@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import styles from "./reader-text-size.module.css";
 
 export type ReaderTextScale = "small" | "medium" | "large";
-const STORAGE_KEY = "jiaoyan:reader-text-size:v1";
+export const READER_TEXT_SIZE_KEY = "jiaoyan:reader-text-size:v1";
 const options = [
   { value: "small", label: "小", pixels: 13 },
   { value: "medium", label: "中", pixels: 14 },
@@ -16,7 +16,7 @@ export function useReaderTextSize() {
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
       try {
-        const saved = window.localStorage.getItem(STORAGE_KEY);
+        const saved = window.localStorage.getItem(READER_TEXT_SIZE_KEY);
         if (saved === "small" || saved === "medium" || saved === "large")
           setSize(saved);
       } catch {
@@ -28,7 +28,7 @@ export function useReaderTextSize() {
   function change(next: ReaderTextScale) {
     setSize(next);
     try {
-      window.localStorage.setItem(STORAGE_KEY, next);
+      window.localStorage.setItem(READER_TEXT_SIZE_KEY, next);
     } catch {
       /* Size can still change for this session. */
     }
@@ -56,13 +56,18 @@ export function ReaderTextSize({
     document.addEventListener("pointerdown", close);
     return () => document.removeEventListener("pointerdown", close);
   }, []);
+  function closeMenu() {
+    if (!menu.current) return;
+    menu.current.open = false;
+    menu.current.querySelector("summary")?.focus();
+  }
   return (
     <details
       className={styles.control}
       ref={menu}
       onKeyDown={(event) => {
-        if (event.key === "Escape" && menu.current) {
-          menu.current.open = false;
+        if (event.key === "Escape" && menu.current?.open) {
+          closeMenu();
           event.preventDefault();
         }
       }}
@@ -79,7 +84,7 @@ export function ReaderTextSize({
             aria-pressed={size === option.value}
             onClick={() => {
               onChange(option.value);
-              if (menu.current) menu.current.open = false;
+              closeMenu();
             }}
           >
             <span>{option.label}</span>

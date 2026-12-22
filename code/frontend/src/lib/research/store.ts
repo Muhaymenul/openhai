@@ -11,6 +11,7 @@ import {
 } from "../library/papers";
 import { dataRoot, ensureDataDirs } from "../data-dir";
 import { scopedPath } from "./account/scope";
+import { checkPdfSize, pdfLimits, writeWithPdfQuota } from "./account/quota";
 import {
   closeIndex,
   rebuildIndex,
@@ -18,6 +19,7 @@ import {
   searchIndex,
 } from "../library/index-db";
 import { educationSeeds } from "./seed";
+import { DEFAULT_RESEARCH_TOPIC } from "./settings";
 import { registerInitialPdfWrite } from "../library/pdf/file";
 import { matchesPdfQuote } from "./pdf-quote";
 import { postgresEnabled } from "./postgres/client";
@@ -76,10 +78,12 @@ export interface WorkspaceState {
   settings: ResearchSettings;
 }
 export function getResearchDataDir(): string {
-  return scopedPath(path.resolve(
-    process.env.RESEARCH_DATA_DIR ||
-      path.join(process.cwd(), "data", "research"),
-  ));
+  return scopedPath(
+    path.resolve(
+      process.env.RESEARCH_DATA_DIR ||
+        path.join(process.cwd(), "data", "research"),
+    ),
+  );
 }
 export function atomicWrite(
   filename: string,
@@ -176,7 +180,7 @@ function initialState(): WorkspaceState {
       model: "",
       provider: "PaperFlow",
       theme: "light",
-      defaultTopic: "教育研究",
+      defaultTopic: DEFAULT_RESEARCH_TOPIC,
       dataLocation: getResearchDataDir(),
       version: 1,
     },
@@ -441,7 +445,8 @@ export async function importPaper(input: {
   const now = new Date().toISOString();
   const id = randomUUID();
   const originalHash = digest(input.bytes);
-  const existing = (await readWorkspace()).papers.find(
+  const workspace = await readWorkspace();
+  const existing = workspace.papers.find(
     (p) =>
       p.originalHash === originalHash ||
       (!p.originalHash && p.pdfEtag === `"${originalHash}"`),
@@ -452,13 +457,19 @@ export async function importPaper(input: {
     await ensureResearchIndex();
     return existing;
   }
+  // Read the policy before the workspace transaction takes a database connection.
+  const limits = await pdfLimits();
+  checkPdfSize(input.bytes.byteLength, limits);
   const paper: ResearchPaper = {
     id,
     title: input.title?.trim() || input.filename.replace(/\.pdf$/i, ""),
     filename: path.basename(input.filename),
     authors: "",
     year: "",
-    topic: input.topic?.trim() || "教育研究",
+    topic:
+      input.topic?.trim() ||
+      workspace.settings.defaultTopic?.trim() ||
+      DEFAULT_RESEARCH_TOPIC,
     tags: input.tags || [],
     readStatus: "unread",
     pageCount: input.pages.length,
@@ -487,7 +498,9 @@ export async function importPaper(input: {
     }
     ensureDataDirs();
     const filename = paperPdfPath(paper);
-    atomicWrite(filename, input.bytes);
+    await writeWithPdfQuota(limits, input.bytes.byteLength, async () =>
+      atomicWrite(filename, input.bytes),
+    );
     writeMeta(paper.library.topic, paper.library.slug, nativeMeta(paper));
     writePaperPages(paper, input.pages);
     // A companion identity file allows recovering imports even if the index was lost.

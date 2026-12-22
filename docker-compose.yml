@@ -107,6 +107,7 @@ services:
       NODE_ENV: production
       NEXT_TELEMETRY_DISABLED: "1"
       RESEARCH_LOCAL_MODE: "1"
+      OPENHAI_ACCESS: ${OPENHAI_ACCESS:-classroom}
       RESEARCH_PROVIDER: paperflow
       RESEARCH_DATABASE_HOST: db
       RESEARCH_DATABASE_PORT: "5432"
@@ -136,6 +137,28 @@ services:
       retries: 8
       start_period: 25s
     stop_grace_period: 30s
+
+  snapshots:
+    <<: *runtime
+    profiles: [trial]
+    image: openhai15/postgres:18
+    user: "0:0"
+    cap_add: [DAC_OVERRIDE]
+    networks: [storage]
+    depends_on:
+      web: {condition: service_healthy}
+    entrypoint: ["/bin/sh", "/runner.sh"]
+    environment:
+      PGPASSWORD: ${DB_PASSWORD:?Run deploy/trial.py}
+    mem_limit: 192m
+    pids_limit: 24
+    volumes:
+      - ./deploy/snapshots.sh:/runner.sh:ro
+      - ./backups/online:/snapshots
+      - documents:/papers:ro
+      - sessions:/sessions:ro
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777
 
   gateway:
     <<: *runtime

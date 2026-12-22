@@ -200,6 +200,53 @@ class OpenAiCompatProvider:
         )
         self._owns_client = client is None
 
+    async def chat_json(self, messages: list[dict[str, object]], tool_schemas: list[dict[str, object]],
+                        bus: EventBus, run_id: str, *, step: int = 0, system: str | None = None,
+                        max_tokens: int = 3000) -> LlmResponse:
+        """Request a complete JSON object for an isolated evidence task only."""
+        return await self._isolated_completion(messages, tool_schemas, bus, run_id, step, system,
+                                               max_tokens, as_json=True)
+
+    async def chat_prose(self, messages: list[dict[str, object]], tool_schemas: list[dict[str, object]],
+                         bus: EventBus, run_id: str, *, step: int = 0, system: str | None = None,
+                         max_tokens: int = 4096) -> LlmResponse:
+        """Write natural paragraphs without forcing Chinese quotations into JSON strings."""
+        return await self._isolated_completion(messages, tool_schemas, bus, run_id, step, system,
+                                               max_tokens, as_json=False)
+
+    async def _isolated_completion(self, messages: list[dict[str, object]], tool_schemas: list[dict[str, object]],
+                                   bus: EventBus, run_id: str, step: int, system: str | None,
+                                   max_tokens: int, *, as_json: bool) -> LlmResponse:
+        if tool_schemas:
+            raise ValueError("Isolated output does not allow tools")
+        payload: dict[str, Any] = {
+            "model": self._model, "stream": False, "temperature": 0 if as_json else 0.25,
+            "max_tokens": max_tokens, "messages": convert_messages(messages, system or _SYSTEM_PROMPT),
+        }
+        if as_json:
+            payload["response_format"] = {"type": "json_object"}
+        response = await self._client.post("/chat/completions", json=payload, follow_redirects=False)
+        if as_json and response.status_code in (400, 422):
+            # Some compatible models reject response_format before generation.
+            log.info("structured_format_unsupported status=%d", response.status_code)
+            return await self.chat(messages, [], bus, run_id, step=step, system=system, max_tokens=max_tokens)
+        if not response.is_success:
+            raise httpx.HTTPStatusError(f"LLM API {response.status_code}",
+                                        request=response.request, response=response)
+        result = response.json()
+        choice = result["choices"][0]
+        msg = choice["message"]
+        if (choice.get("finish_reason") == "length" and not as_json
+                and not any(msg.get(k) for k in ("tool_calls", "function_call", "refusal"))):
+            return LlmResponse(stop_reason="max_tokens", text="")
+        if (msg.get("tool_calls") or msg.get("function_call") or msg.get("refusal")
+                or choice.get("finish_reason") not in ("stop", "end_turn")
+                or not isinstance(msg.get("content"), str)):
+            log.warning("draft_shape rejected stop=%s text=%s", choice.get("finish_reason") in ("stop","end_turn"),
+                        isinstance(msg.get("content"), str))
+            raise ValueError("Invalid structured response")
+        return LlmResponse(stop_reason="end_turn", text=msg["content"])
+
     # 关闭内部创建的 HTTP 客户端，释放连接池
     async def aclose(self) -> None:
         if self._owns_client:

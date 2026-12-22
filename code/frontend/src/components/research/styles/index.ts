@@ -8,6 +8,7 @@ import shell from "./shell.module.css";
 import compactReader from "./compact-reader.module.css";
 import assistant from "./assistant.module.css";
 import taste from "./taste.module.css";
+import usability from "./usability.module.css";
 
 // Combine module classes so responsive and shared rules retain their scope.
 const styles: Record<string, string> = {};
@@ -22,6 +23,7 @@ for (const section of [
   compactReader,
   taste,
   assistant,
+  usability,
 ]) {
   for (const [name, className] of Object.entries(section)) {
     styles[name] = styles[name] ? styles[name] + " " + className : className;

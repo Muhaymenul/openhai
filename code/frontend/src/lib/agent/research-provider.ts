@@ -7,6 +7,8 @@ export interface ResearchBackendRun {
   mode: string;
   status: string;
   output?: string;
+  /** Separate RPC field, never taken from the generated document. */
+  card_review?: { status?: string; items?: unknown };
   text?: string;
   error?: string | null;
   created_at?: string;
@@ -88,6 +90,12 @@ export const paperflowResearchProvider = {
       "research.discovery_summary",
       params,
       { timeoutMs: 50_000 },
+    );
+  },
+  deleteDiscussions(params: { document_id: string; run_ids: string[] }) {
+    return paperflowRpc<{ ok: boolean; run_ids: string[] }>(
+      "research.delete_discussions",
+      params,
     );
   },
   purge(params: { document_id: string }) {

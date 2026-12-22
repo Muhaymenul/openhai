@@ -157,3 +157,18 @@
     padding-inline: 6px;
   }
 }
+
+/* Keep the native selection visible while the PDF write crosses the network.
+   No overlay is added to the PDF, so a retry cannot stack extra marks. */
+.pendingMark :global(.textLayer) span::selection {
+  background: rgb(246 200 76 / 52%);
+}
+.pendingMark[data-mark-color="#91c9a3"] :global(.textLayer) span::selection {
+  background: rgb(145 201 163 / 55%);
+}
+.pendingMark[data-mark-color="#8cbce8"] :global(.textLayer) span::selection {
+  background: rgb(140 188 232 / 55%);
+}
+.pendingMark[data-mark-color="#e9a9bc"] :global(.textLayer) span::selection {
+  background: rgb(233 169 188 / 55%);
+}

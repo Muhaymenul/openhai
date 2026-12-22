@@ -1,4 +1,5 @@
 import { RESEARCH_REPLY_STYLE } from "@/lib/research/reply-style";
+import { initialQuizCount } from "@/lib/research/learning-types";
 
 export const studyFrameworks = {
   cornell: {
@@ -27,18 +28,21 @@ export const studyFrameworks = {
     label: "自测问答",
     title: "自测复习",
     scenario: "读后复习时，先回答问题，再核对参考答案。",
-    output: "5 道递进问题、可展开答案、原文页码",
+    output: "自选题数、可展开答案、原文页码",
     action: "生成自测题",
     example:
-      "### 问题1：研究的关键证据是什么？\n答案：…… [p.页码]\n\n### 问题2：结论适用于哪些条件？\n答案：…… [p.页码]\n\n……共 5 题",
+      "### 问题1：研究的关键证据是什么？\n答案：…… [p.页码]\n\n### 问题2：结论适用于哪些条件？\n答案：…… [p.页码]\n\n……",
     instruction:
-      "生成 5 个由理解到批判的问题。必须严格采用 Markdown 格式：每题以‘### 问题1：问题内容’为标题，下一行起以‘答案：’开头给出参考答案并附原文页码；依次编号。答案应包含论证依据，不能只列术语。不要在问题标题内泄露答案。",
+      "问题从理解逐步过渡到证据判断。必须严格采用 Markdown 格式：每题以‘### 问题1：问题内容’为标题，下一行起以‘答案：’开头给出参考答案并附原文页码；依次编号。答案应包含论证依据，不能只列术语。不要在问题标题内泄露答案。",
   },
 } as const;
 
 export type StudyFramework = keyof typeof studyFrameworks;
 
-export function studyPrompt(framework: StudyFramework): string {
+export function studyPrompt(
+  framework: StudyFramework,
+  count?: number,
+): string {
   return (
     "[学习笔记:" +
     framework +
@@ -50,6 +54,9 @@ export function studyPrompt(framework: StudyFramework): string {
     "论文具体陈述标注真实 [p.页码]，只引用本次实际可见的原文。" +
     RESEARCH_REPLY_STYLE +
     "不要调用写入工具，直接返回可编辑的 Markdown 草稿。\n" +
+    (framework === "recall"
+      ? "请生成 " + initialQuizCount(count) + " 道自测题。"
+      : "") +
     studyFrameworks[framework].instruction
   );
 }

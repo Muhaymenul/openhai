@@ -33,6 +33,7 @@ function visibleDecks(state: WorkspaceState): ReviewDeck[] {
     const paper = paperById(deck.paperId, state);
     const note = state.notes.find((entry) => entry.id === deck.noteId);
     const stale =
+      !!deck.sourceNoteDeleted ||
       paper.contentRevision !== deck.contentRevision ||
       (!!deck.noteId && (!note || note.version !== deck.noteVersion)) ||
       deck.questions.some((question) =>
@@ -198,7 +199,22 @@ export async function createReviewDeck(
         }
       }
       const parsed = parseReviewMarkdown(run.answer);
-      questions = input.questions.map((question) => {
+      // Versioned note imports from the previous release remain user material.
+      // They keep their note link and never receive a verified-excerpt badge.
+      const legacyNote = sourceNote && !run.quizSnapshot && !run.quizEvidence;
+      const quiz = run.learning?.task === "quiz" && !legacyNote;
+      if (
+        quiz &&
+        (!run.quizSnapshot ||
+          !run.quizEvidence?.length ||
+          run.quizEvidence.length !== parsed.length ||
+          parsed.length !== input.questions.length)
+      )
+        throw new ResearchError(
+          "旧自测缺少逐题原文依据，请重新生成后再加入复习。",
+          409,
+        );
+      questions = input.questions.map((question, index) => {
         const match = parsed.find(
           (candidate) =>
             candidate.question === question.question &&
@@ -209,6 +225,28 @@ export async function createReviewDeck(
             "这条分析中没有匹配的自测题，请先生成问题与答案",
             409,
           );
+        if (legacyNote)
+          return {
+            ...match,
+            sources: [{ paperId: paper.id, noteId: sourceNote.noteId }],
+          };
+        if (quiz) {
+          // Do not accept client-supplied or model-invented page links.
+          const ref = run.quizEvidence?.[index];
+          if (
+            parsed[index] !== match ||
+            !ref ||
+            ref.paperId !== paper.id ||
+            ref.contentRevision !== paper.contentRevision ||
+            (ref.page && !ref.quote) ||
+            (!ref.page && !ref.annotationId && !ref.noteId)
+          )
+            throw new ResearchError(
+              "自测题与原文依据不一致，请重新生成。",
+              409,
+            );
+          return { ...match, sources: [ref] };
+        }
         return {
           ...question,
           sources: [
@@ -230,6 +268,7 @@ export async function createReviewDeck(
       noteId: note?.id,
       noteVersion: note?.version,
       runId: run?.id,
+      ...(run?.quizEvidence?.length ? { checkedExcerpts: true } : {}),
       title: input.title || paper.title + " · 自测复习",
       contentRevision: paper.contentRevision,
       questions: questions.map((question) => ({
@@ -270,6 +309,44 @@ function changed(deck: ReviewDeck): ReviewDeck {
   deck.version++;
   deck.updatedAt = new Date().toISOString();
   return deck;
+}
+
+/** An absent question id is accepted only by the explicit deck DELETE route. */
+export async function deleteReview(
+  id: string,
+  version: number,
+  questionId?: string,
+): Promise<ReviewDeck | null> {
+  return mutateWorkspace((state) => {
+    const deck = getDeck(state, id);
+    expectedVersion(deck.version, version);
+    if (questionId !== undefined) {
+      const question = getQuestion(deck, questionId);
+      const index = deck.questions.indexOf(question);
+      deck.questions.splice(index, 1);
+      if (deck.questions.length) {
+        if (deck.session.currentQuestionId === questionId) {
+          const eligible = (item: ReviewQuestion) =>
+            !item.excluded &&
+            (!deck.session.onlyMissed || item.rating !== "good");
+          const next =
+            deck.questions.slice(index).find(eligible) ??
+            deck.questions.find(eligible);
+          deck.session.currentQuestionId = next?.id ?? null;
+        }
+        changed(deck);
+        return visibleDecks(state).find((item) => item.id === id)!;
+      }
+    }
+    state.reviewDecks = state.reviewDecks?.filter((item) => item.id !== id);
+    // The reader uses a stable action id for each run or note version. Release
+    // it on removal so an explicit re-import can create a fresh collection.
+    for (const [key, action] of Object.entries(state.actions)) {
+      if (action.id === id && action.kind.startsWith("review-"))
+        delete state.actions[key];
+    }
+    return null;
+  });
 }
 
 export async function saveReviewAttempt(

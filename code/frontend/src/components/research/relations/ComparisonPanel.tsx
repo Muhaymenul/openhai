@@ -8,6 +8,7 @@ import type {
 } from "@/lib/research/types";
 import type { PaperComparison } from "@/lib/research/relations/types";
 import { errorText, isRunActive, postJson, researchApi } from "../api";
+import { watchRun } from "../qa/watch-run";
 import { SourceChips } from "../ResearchUi";
 import styles from "./relations.module.css";
 import { useDialogFocus } from "../memory/useDialogFocus";
@@ -67,6 +68,7 @@ function ComparisonDialog({
   const [comparisonId, setComparisonId] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [progressWarning, setProgressWarning] = useState("");
   const [applying, setApplying] = useState(false);
   const applyLock = useRef(false);
   const live = useRef(true);
@@ -132,35 +134,12 @@ function ComparisonDialog({
   }, [load, receiveRun]);
   useEffect(() => {
     if (!runId || !active) return;
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout>;
-    const controller = new AbortController();
-    async function poll() {
-      try {
-        const result = await researchApi<{ run: ResearchRun }>(
-          "/runs/" + runId,
-          { signal: controller.signal },
-        );
-        if (!cancelled) receiveRun(result.run);
-        if (!cancelled && isRunActive(result.run))
-          timer = setTimeout(() => void poll(), 900);
-      } catch (cause) {
-        if (!cancelled) {
-          setError(errorText(cause));
-          timer = setTimeout(() => void poll(), 2500);
-        }
-      }
-    }
-    timer = setTimeout(() => void poll(), 600);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-      controller.abort();
-    };
+    return watchRun(runId, receiveRun, setProgressWarning);
   }, [runId, active, receiveRun]);
   async function start() {
     setBusy(true);
     setError("");
+    setProgressWarning("");
     try {
       const result = await postJson<{ run: ResearchRun }>("/relations", {
         action: "compare",
@@ -281,6 +260,11 @@ function ComparisonDialog({
             </button>
           )}
         </div>
+        {active && progressWarning && (
+          <p role="status" className={styles.status}>
+            {progressWarning}
+          </p>
+        )}
         {error && (
           <p role="alert" className={styles.error}>
             {error}

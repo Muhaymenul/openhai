@@ -123,6 +123,13 @@ export function ReviewWorkspace({
     ).entries(),
   ];
 
+  function removeDeck(id: string) {
+    setDecks((current) => current.filter((deck) => deck.id !== id));
+    setActiveId((current) => (current === id ? "" : current));
+    if (noteFilter !== "all" && !visible.some((deck) => deck.id !== id))
+      setNoteFilter("all");
+  }
+
   function updateDeck(deck: ReviewDeck) {
     setDecks((current) =>
       current.map((item) => (item.id === deck.id ? deck : item)),
@@ -257,8 +264,14 @@ export function ReviewWorkspace({
                     aria-current={active?.id === deck.id ? "true" : undefined}
                   >
                     <span className={styles.deckOrigin}>
-                      {deck.noteId ? "来自阅读笔记" : "来自论文"}
-                      {deck.stale ? " · 来源已更新" : ""}
+                      {deck.sourceNoteDeleted
+                        ? "来源笔记已删除"
+                        : deck.noteId
+                          ? "来自阅读笔记"
+                          : "来自论文"}
+                      {deck.stale && !deck.sourceNoteDeleted
+                        ? " · 来源已更新"
+                        : ""}
                     </span>
                     <h2>{deck.title}</h2>
                     <p>{paper?.title}</p>
@@ -303,6 +316,8 @@ export function ReviewWorkspace({
               key={active.id}
               deck={active}
               onUpdate={updateDeck}
+              onRemove={removeDeck}
+              notify={notify}
               onOpenSource={onOpenSource}
             />
           )}

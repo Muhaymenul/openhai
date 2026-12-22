@@ -1,0 +1,235 @@
+@media screen {
+  .workspaceRoot {
+    --action-ink: #343a30;
+    --secondary-ink: #525c50;
+    --ok-ink: #22543b;
+    --warn-ink: #77410b;
+    --error-ink: #902d24;
+    --info-ink: #204973;
+    --control-radius: 6px;
+    --control-gap: 8px;
+    --control-outline: 2px solid #1c558b;
+  }
+  .workspaceRoot
+    :is(input, select, textarea, summary, button, a):focus-visible {
+    outline: var(--control-outline);
+    outline-offset: 2px;
+  }
+  .workspaceRoot
+    :is(.readerTabs, .scopeTabs, .taskPanel)
+    > button:focus-visible {
+    outline-offset: -3px;
+  }
+  .workspaceRoot .skipToQuestion {
+    position: fixed;
+    top: 8px;
+    left: 8px;
+    z-index: 1502;
+    transform: translateY(-150%);
+    padding: 8px 16px;
+    border: 1px solid currentColor;
+    border-radius: var(--control-radius);
+    background: white;
+    color: var(--info-ink);
+  }
+  .workspaceRoot .skipToQuestion:focus {
+    transform: none;
+  }
+  .workspaceRoot .returnToPaper {
+    display: flex;
+    align-items: center;
+    gap: var(--control-gap);
+    max-width: 100%;
+    min-height: 36px;
+    margin-bottom: 12px;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    color: var(--action-ink);
+    white-space: nowrap;
+  }
+  .returnToPaper :is(svg, span) {
+    flex-shrink: 0;
+  }
+  .workspaceRoot .returnToPaper span {
+    flex-shrink: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--secondary-ink);
+    font-size: 13px;
+  }
+  .workspaceRoot .returnToPaper:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .workspaceRoot .scopeTabs > button {
+    color: var(--secondary-ink);
+    min-height: 44px;
+    white-space: nowrap;
+    font-size: 14px;
+  }
+  .workspaceRoot .scopeTabs > .scopeActive {
+    color: var(--action-ink);
+    border-bottom: 2px solid var(--action-ink);
+    font-weight: 600;
+  }
+  .workspaceRoot .preferenceActions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--control-gap);
+  }
+  .workspaceRoot .settingsBody > .preferenceHint {
+    margin: 8px 0 14px;
+    font-size: 13px;
+    color: var(--secondary-ink);
+    line-height: 1.6;
+  }
+  .workspaceRoot .settingsBody dt {
+    flex-shrink: 0;
+  }
+  .workspaceRoot .settingsBody dd {
+    overflow-wrap: anywhere;
+  }
+  .workspaceRoot .settingsBody .formLabel input {
+    width: 100%;
+    min-width: 0;
+    border-color: #808979;
+  }
+  .workspaceRoot
+    :is(
+      .dataLocation,
+      .dataLocation code,
+      .taskRow small,
+      .mutedSmall,
+      .unreadTag,
+      .globalSearch kbd
+    ),
+  .workspaceRoot .readerTabs > button:not(.readerTabActive),
+  .workspaceRoot .readerTabs > button > span,
+  .workspaceRoot .recentDiscussions :is(h4, button, small),
+  .workspaceRoot .answerSources > span {
+    color: var(--secondary-ink);
+  }
+  .workspaceRoot .readerSidebar :is(small, .recentDiscussions small) {
+    font-size: 13px;
+    color: var(--secondary-ink);
+    line-height: 1.5;
+  }
+  .workspaceRoot .readerSidebar .resultActions .textButton {
+    color: var(--secondary-ink) !important;
+  }
+  .workspaceRoot :is(.runningTag, .confirmedTag, .draftTag),
+  .workspaceRoot .readerSidebar .sourceChip {
+    border-radius: var(--control-radius);
+    font-size: 13px;
+  }
+  .workspaceRoot .confirmedTag {
+    color: var(--ok-ink);
+    background: #e6f3ea;
+  }
+  .workspaceRoot .draftTag {
+    color: var(--warn-ink);
+    background: #fff2d7;
+  }
+  .workspaceRoot .runningTag,
+  .workspaceRoot .readerSidebar .sourceChip {
+    color: var(--info-ink) !important;
+    background: #e9f2fd;
+  }
+  .workspaceRoot .readerSidebar .sourceChip {
+    min-height: 32px;
+    overflow-wrap: anywhere;
+    border-color: #b6cbe0;
+  }
+  .workspaceRoot :is(.toast, .toastError) {
+    width: max-content;
+    max-width: min(680px, calc(100vw - 24px));
+    border-radius: 8px;
+    padding: 10px 12px;
+    gap: var(--control-gap);
+    line-height: 1.5;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+    box-shadow: 0 3px 12px #20271d16;
+  }
+  .workspaceRoot .toast {
+    background: var(--ok-ink);
+    border-color: var(--ok-ink);
+    color: white;
+  }
+  .workspaceRoot .toastError {
+    color: var(--error-ink);
+    background: #fff5f2;
+    border-color: #aa544c;
+  }
+  .workspaceRoot :is(.toast, .toastError) button {
+    min-width: 28px;
+    min-height: 28px;
+    margin: 0;
+    align-items: center;
+    justify-content: center;
+    color: inherit;
+  }
+  .workspaceRoot .toast button:focus-visible {
+    outline-color: white;
+  }
+}
+
+@media screen and (max-width: 1020px) {
+  .workspaceRoot .menuScrim {
+    background: #1e231c66;
+  }
+  .workspaceRoot .mobileMenu {
+    min-width: 32px;
+    min-height: 36px;
+    align-items: center;
+    justify-content: center;
+  }
+}
+@media screen and (max-width: 750px) {
+  .workspaceRoot .globalSearch {
+    min-width: 0;
+  }
+  .workspaceRoot .topbarEnd {
+    gap: var(--control-gap);
+    flex-shrink: 0;
+  }
+  .workspaceRoot .mainContent {
+    scrollbar-gutter: auto;
+  }
+  .workspaceRoot .scopeTabs {
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .workspaceRoot .scopeTabs > button {
+    flex: 1 1 auto;
+    gap: 4px;
+    padding: 10px 4px;
+    justify-content: center;
+    font-size: 13px;
+  }
+  .workspaceRoot .preferenceActions button {
+    padding-inline: 10px;
+  }
+  .workspaceRoot[data-reading="true"] .readerSidebar {
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+  .workspaceRoot[data-reading="true"] .readerSidebar .aiScroll {
+    min-height: 9rem;
+    padding-inline: 12px;
+  }
+  .workspaceRoot[data-reading="true"] .readerSidebar .readerTabs {
+    flex-shrink: 0;
+  }
+}
+@media screen and (max-width: 420px) {
+  .workspaceRoot .scopeTabs > button > svg {
+    display: none;
+  }
+}
+@media print {
+  .skipToQuestion {
+    display: none;
+  }
+}

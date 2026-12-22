@@ -1,9 +1,12 @@
 "use client";
 
-import type {
-  LearningRequest,
-  LearningSource,
+import {
+  initialQuizCount,
+  parseQuizCount,
+  type LearningRequest,
+  type LearningSource,
 } from "@/lib/research/learning-types";
+import { QuizCountField } from "./QuizCountField";
 import type { ResearchPaper, ResearchSelection } from "@/lib/research/types";
 import { useState } from "react";
 import type { PaperDetail } from "../api";
@@ -27,7 +30,11 @@ export function LearningComposer({
   onGenerate(request: LearningRequest): Promise<boolean>;
 }) {
   const [source, setSource] = useState<LearningSource>(initial.source);
-  const [count, setCount] = useState<3 | 5 | 8>(initial.count ?? 5);
+  const [countText, setCountText] = useState(
+    String(initialQuizCount(initial.count)),
+  );
+  const count = parseQuizCount(countText);
+  const invalidCount = initial.task === "quiz" && count === undefined;
   const [busy, setBusy] = useState(false);
   const notes = detail?.notes ?? [];
   const annotations = (detail?.annotations ?? []).filter(
@@ -53,7 +60,7 @@ export function LearningComposer({
     else setSource({ kind: "paper" });
   }
   async function generate() {
-    if (busy) return;
+    if (busy || invalidCount || !valid) return;
     setBusy(true);
     try {
       if (
@@ -166,21 +173,11 @@ export function LearningComposer({
           </fieldset>
         )}
         {initial.task === "quiz" && (
-          <label className={styles.formLabel}>
-            题目数量
-            <select
-              aria-label="自测题目数量"
-              value={count}
-              onChange={(event) =>
-                setCount(Number(event.target.value) as 3 | 5 | 8)
-              }
-              disabled={busy}
-            >
-              <option value={3}>3题</option>
-              <option value={5}>5题</option>
-              <option value={8}>8题</option>
-            </select>
-          </label>
+          <QuizCountField
+            value={countText}
+            onChange={setCountText}
+            disabled={busy}
+          />
         )}
         <p className={local.hint}>
           {initial.task === "notes"
@@ -198,7 +195,7 @@ export function LearningComposer({
         </button>
         <button
           className={styles.primaryButton}
-          disabled={busy || !valid}
+          disabled={busy || !valid || invalidCount}
           onClick={() => void generate()}
         >
           {busy

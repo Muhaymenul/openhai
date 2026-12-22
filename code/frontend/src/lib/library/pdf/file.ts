@@ -5,6 +5,11 @@ import path from "node:path";
 import { syncDirectory } from "thesidedoor-core/storage";
 import { FilesystemBusyError, withFilesystemLock } from "../../filesystem-lock";
 import { MAX_PDF_BYTES } from "../../pdf-limits";
+import {
+  checkPdfSize,
+  pdfLimits,
+  writeWithPdfQuota,
+} from "../../research/account/quota";
 import { getPaper, exercisesPdfPath } from "../papers";
 
 export type PdfKind = "paper" | "exercises";
@@ -361,7 +366,13 @@ export async function replacePdf(
       }
       if (current)
         await assertNotRecentlyWritten(pdfPath, expectedEtag ?? undefined);
-      const etag = await atomicReplace(pdfPath, bytes, expectedEtag, commit);
+      const limits = await pdfLimits();
+      checkPdfSize(bytes.byteLength, limits);
+      const etag = await writeWithPdfQuota(
+        limits,
+        bytes.byteLength - (current?.byteLength ?? 0),
+        () => atomicReplace(pdfPath, bytes, expectedEtag, commit),
+      );
       recentAppWrites.set(pdfPath, { etag, writtenAt: Date.now() });
       return { etag };
     },
@@ -390,7 +401,12 @@ export async function rewritePdf(
       await assertNotRecentlyWritten(pdfPath, expectedEtag);
       const next = await transform(current);
       assertWritablePdf(next);
-      const etag = await atomicReplace(pdfPath, next, pdfEtag(current), commit);
+      // Native highlights and comments consume quota, but are not uploads.
+      const etag = await writeWithPdfQuota(
+        await pdfLimits(),
+        next.byteLength - current.byteLength,
+        () => atomicReplace(pdfPath, next, pdfEtag(current), commit),
+      );
       recentAppWrites.set(pdfPath, {
         etag,
         writtenAt: Date.now(),

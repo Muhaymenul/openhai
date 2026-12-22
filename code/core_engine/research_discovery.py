@@ -10,6 +10,7 @@ from datetime import date
 from typing import Any
 
 from paperflow.core.events.bus import EventBus
+from research_guardrails import has_secret, mask_material
 
 PLAN_TIMEOUT_SECONDS = 25
 SUMMARY_TIMEOUT_SECONDS = 40
@@ -127,11 +128,11 @@ async def model_json(service: Any, source: dict[str, str], *, system: str, timeo
             async with service.gate:
                 provider = service.provider_factory(service.config)
                 response = await provider.chat(
-                    [{"role": "user", "content": json.dumps(source, ensure_ascii=False)}],
+                    [{"role": "user", "content": json.dumps(mask_material(source), ensure_ascii=False)}],
                     [], EventBus(), "discovery-" + purpose + "-" + uuid.uuid4().hex,
                     system=system, max_tokens=max_tokens,
                 )
-                if response.tool_calls or response.stop_reason != "end_turn":
+                if response.tool_calls or response.stop_reason != "end_turn" or has_secret(response.text, llm.api_key):
                     raise DiscoveryError("invalid_result", "导读生成未完成，请重试。")
                 return response.text
     except TimeoutError:

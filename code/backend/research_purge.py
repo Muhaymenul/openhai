@@ -58,6 +58,73 @@ def checked_artifact(root: Path, kind: str, identifier: str) -> Path:
     return target
 
 
+
+def rewrite_thread(service: Any, session_id: str, run_ids: set[str]) -> None:
+    """Keep other turns usable, including their tool results, without the removed prompts."""
+    directory = checked_artifact(service.root, "sessions", session_id)
+    for target in [directory / "thread.jsonl", directory / "meta.json", directory / "runs"]:
+        if target.is_symlink():
+            raise PurgeError("invalid_path", "会话资料路径异常。")
+    thread = directory / "thread.jsonl"
+    if thread.exists():
+        rows = [row for row in thread.read_text(encoding="utf-8").splitlines()
+                if row.strip() and json.loads(row).get("run_id") not in run_ids]
+        atomic_text(thread, "".join(row + "\n" for row in rows))
+    meta = directory / "meta.json"
+    if meta.exists():
+        data = json.loads(meta.read_text(encoding="utf-8"))
+        data["run_ids"] = [key for key in data.get("run_ids", []) if key not in run_ids]
+        data["title"] = "论文讨论"
+        atomic_text(meta, json.dumps(data, ensure_ascii=False))
+    for backup in directory.glob("thread_*.jsonl.bak"):
+        backup.unlink(missing_ok=True)
+    for key in run_ids:
+        target = checked_artifact(directory, "runs", key)
+        if target.is_dir():
+            shutil.rmtree(target)
+        else:
+            target.unlink(missing_ok=True)
+
+
+def delete_discussions(service: Any, params: dict[str, Any]) -> dict[str, Any]:
+    """Only remove specified, finished reader turns in the caller's workspace."""
+    document_id = params.get("document_id")
+    keys = params.get("run_ids")
+    if (set(params) != {"document_id", "run_ids"} or not isinstance(document_id, str)
+            or not IDENTIFIER.fullmatch(document_id) or not isinstance(keys, list)
+            or not 1 <= len(keys) <= 100000
+            or any(not isinstance(key, str) or not IDENTIFIER.fullmatch(key) for key in keys)):
+        raise PurgeError("invalid_params", "请指定要删除的对话。")
+    marker = service.root / ("discussion-" + document_id + ".json")
+    if marker.exists():
+        finish_purge(service, json.loads(marker.read_text(encoding="utf-8")), marker)
+    selected = set(keys)
+    runs = service.state["runs"]
+    touched = set()
+    for key in selected:
+        run = runs.get(key)
+        if not run:
+            continue  # retries after a lost acknowledgement are safe
+        if (run.get("document_id") != document_id or run.get("mode") == "graph"
+                or (run.get("conversation_question") or "").startswith("[文献对照]")):
+            raise PurgeError("invalid_params", "所选记录不属于这篇论文的阅读讨论。")
+        touched.add(run["session_id"])
+    shared = set()
+    for key, run in runs.items():
+        sid = run["session_id"]
+        if sid not in touched:
+            continue
+        if (run["status"] not in {"completed", "failed", "cancelled", "interrupted"}
+                or (key in service.tasks and not service.tasks[key].done())):
+            raise PurgeError("busy", "讨论还在进行，请先停止或等待回答完成。")
+        if key not in selected:
+            shared.add(sid)
+    intent = {"document_id": document_id, "run_ids": sorted(selected),
+              "session_ids": sorted(touched - shared), "keep_sessions": sorted(shared)}
+    atomic_text(marker, json.dumps(intent))
+    return finish_purge(service, intent, marker)
+
+
 def finish_purge(service: Any, intent: dict[str, Any], marker: Path) -> dict[str, Any]:
     document_id = intent["document_id"]
     run_ids, session_ids = set(intent["run_ids"]), set(intent["session_ids"])
@@ -67,9 +134,15 @@ def finish_purge(service: Any, intent: dict[str, Any], marker: Path) -> dict[str
     next_state["runs"] = {key: value for key, value in next_state["runs"].items() if key not in run_ids}
     next_state["sessions"] = {key: value for key, value in next_state["sessions"].items() if key not in session_ids}
     next_state["requests"] = {key: value for key, value in next_state["requests"].items() if value.get("run_id") not in run_ids}
-    next_state.setdefault("purged_documents", {})[document_id] = True
+    turns_only = "keep_sessions" in intent
+    if not turns_only:
+        next_state.setdefault("purged_documents", {})[document_id] = True
+    for sid in intent.get("keep_sessions", []):
+        session = next_state["sessions"][sid]
+        session["messages"] = [row for row in session["messages"] if row.get("run_id") not in run_ids]
+        rewrite_thread(service, sid, run_ids)
     events = [event for event in service.events if event.get("run_id") not in run_ids
-              and event.get("session_id") not in session_ids and event.get("document_id") != document_id]
+              and event.get("session_id") not in session_ids and (turns_only or event.get("document_id") != document_id)]
     # The intent survives any interrupted write or filesystem cleanup. Replay is idempotent.
     atomic_text(service.state_path, json.dumps(next_state, ensure_ascii=False, separators=(",", ":")))
     service.state = next_state
@@ -113,6 +186,12 @@ def purge_document(service: Any, params: dict[str, Any]) -> dict[str, Any]:
 
 
 def recover_purges(service: Any) -> None:
+    for marker in sorted(service.root.glob("discussion-*.json")):
+        intent = json.loads(marker.read_text(encoding="utf-8"))
+        if ("keep_sessions" not in intent or not IDENTIFIER.fullmatch(intent["document_id"])
+                or marker.name != "discussion-" + intent["document_id"] + ".json"):
+            raise PurgeError("invalid_params", "待清理对话标识无效。")
+        finish_purge(service, intent, marker)
     for marker in sorted(service.root.glob("purge-*.json")):
         intent = json.loads(marker.read_text(encoding="utf-8"))
         if marker.name != "purge-" + intent["document_id"] + ".json" or not IDENTIFIER.fullmatch(intent["document_id"]):

@@ -1,4 +1,5 @@
 import { learningTitle } from "@/lib/research/learning-types";
+import { isPaperReport } from "./paper-report";
 import type { ResearchPaper, ResearchRun } from "@/lib/research/types";
 import { studyLabel, studyPurpose } from "../study/frameworks";
 
@@ -100,7 +101,9 @@ export function runContextMetadata(
           ? "范围未完整保存"
           : run.answerStyle === "discussion"
             ? "按问题查阅原文"
-            : "整篇论文";
+            : isPaperReport(run.mode) && run.contextSummary?.truncated
+              ? "当前论文节选"
+              : "整篇论文";
   const sources = sourceIds.map((id) => ({
     id,
     paper: available.get(id),

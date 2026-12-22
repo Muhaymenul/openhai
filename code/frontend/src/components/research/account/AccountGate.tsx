@@ -22,12 +22,18 @@ import { SignIn } from "./SignIn";
 import { bindWorkspaceSession, RECHECK_SESSION } from "./session-fetch";
 import styles from "./account.module.css";
 
-const AccountContext = createContext<{ user: User; open: () => void } | null>(
-  null,
-);
+const AccountContext = createContext<{
+  user: User;
+  maxPdfMB: number;
+  open: () => void;
+} | null>(null);
 
 export function useAccountUser() {
   return useContext(AccountContext)?.user;
+}
+
+export function usePdfLimit() {
+  return useContext(AccountContext)?.maxPdfMB ?? 100;
 }
 
 export function AccountMenu({
@@ -46,7 +52,7 @@ export function AccountMenu({
         onClick={open}
         aria-haspopup="dialog"
       >
-        管理个人 API 密钥
+        管理个人模型与密钥
       </button>
     );
   }
@@ -136,6 +142,7 @@ export function AccountGate({ children }: { children: ReactNode }) {
     }
     window.addEventListener("storage", onStorage);
     window.addEventListener("pageshow", check);
+    window.addEventListener("online", check);
     window.addEventListener("focus", check);
     window.addEventListener(RECHECK_SESSION, check);
     document.addEventListener("visibilitychange", onVisible);
@@ -144,6 +151,7 @@ export function AccountGate({ children }: { children: ReactNode }) {
       channel?.close();
       window.removeEventListener("storage", onStorage);
       window.removeEventListener("pageshow", check);
+      window.removeEventListener("online", check);
       window.removeEventListener("focus", check);
       window.removeEventListener(RECHECK_SESSION, check);
       document.removeEventListener("visibilitychange", onVisible);
@@ -182,10 +190,15 @@ export function AccountGate({ children }: { children: ReactNode }) {
       </main>
     );
   }
-  if (!account.user) return <SignIn onSuccess={changeSession} />;
+  if (!account.user)
+    return <SignIn account={account} onSuccess={changeSession} />;
   return (
     <AccountContext.Provider
-      value={{ user: account.user, open: () => setOpen(true) }}
+      value={{
+        user: account.user,
+        maxPdfMB: account.maxPdfMB,
+        open: () => setOpen(true),
+      }}
     >
       {account.user.legacy ? (
         <LegacyDraftNotice>{children}</LegacyDraftNotice>

@@ -10,6 +10,7 @@ import uuid
 from typing import Any
 
 from paperflow.core.events.bus import EventBus
+from research_guardrails import has_secret, mask_material
 METADATA_TIMEOUT_SECONDS = 45
 
 SYSTEM = (
@@ -71,7 +72,7 @@ async def extract_metadata(service: Any, params: dict[str, Any]) -> dict[str, An
         raise MetadataError("invalid_params", "请提供论文前两页的文字。")
     if not service.config.llm.api_key or not service.config.llm.default_model or (service.config.llm.provider == "openai" and not service.config.llm.base_url):
         raise MetadataError("not_configured", "模型尚未配置，可稍后在论文信息中重试。")
-    source = params["text"]
+    source = mask_material(params["text"])
     if len(normalized(source)) < 30:
         raise MetadataError("no_text", "PDF没有足够的可提取文字，请手动填写论文信息。")
     provider = None
@@ -83,7 +84,7 @@ async def extract_metadata(service: Any, params: dict[str, Any]) -> dict[str, An
                     [{"role": "user", "content": "<paper_pages>\n" + source + "\n</paper_pages>"}],
                     [], EventBus(), "metadata-" + uuid.uuid4().hex, system=SYSTEM, max_tokens=1024,
                 )
-                if response.tool_calls or response.stop_reason != "end_turn":
+                if response.tool_calls or response.stop_reason != "end_turn" or has_secret(response.text, service.config.llm.api_key):
                     raise MetadataError("invalid_result", "论文信息识别未完成，可稍后重试。")
                 return parse_metadata(response.text, source)
     except TimeoutError:

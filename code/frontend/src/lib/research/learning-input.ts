@@ -8,7 +8,11 @@ import {
   validateSources,
 } from "./store";
 import type { ResearchContext, StartResearchRunInput } from "./types";
-import type { LearningMaterial, LearningRequest } from "./learning-types";
+import {
+  DEFAULT_QUIZ_COUNT,
+  type LearningMaterial,
+  type LearningRequest,
+} from "./learning-types";
 import { effectiveAnswerStyle } from "./discussion/context";
 import { withResearchReplyStyle } from "./reply-style";
 
@@ -34,7 +38,7 @@ function taskPrompt(request: LearningRequest, discussion = false): string {
     );
   if (request.task === "quiz")
     return (
-      `[学习笔记:recall]\n基于本次材料生成${request.count ?? 5}道由理解到证据判断的自测题，避免只考术语。每题必须严格采用‘### 问题1：题目’标题，下一行以‘答案：’给出80至180字参考答案和来源页码，依次编号。题目不得泄露答案，不输出题目以外的总述。` +
+      `[学习笔记:recall]\n基于本次材料生成${request.count ?? DEFAULT_QUIZ_COUNT}道由理解到证据判断的自测题，避免只考术语。每题给出可核对的逐字摘录、来源和参考答案。题目不得泄露答案。` +
       boundary
     );
   if (request.task === "understanding") {

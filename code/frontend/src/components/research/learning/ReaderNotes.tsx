@@ -1,4 +1,6 @@
 "use client";
+import { useState } from "react";
+import { DeleteNoteDialog } from "./DeleteDialog";
 import type { ResearchNote, SourceRef } from "@/lib/research/types";
 import {
   FilePenLine,
@@ -6,6 +8,7 @@ import {
   NotebookPen,
   Plus,
   Sparkles,
+  Trash2,
 } from "lucide-react";
 import { displayDate } from "../api";
 import { EmptyState, SourceChips } from "../ResearchUi";
@@ -19,6 +22,8 @@ export function ReaderNotes({
   active,
   onCreate,
   onEdit,
+  onDeleted,
+  notify,
   onOrganize,
   onQuiz,
   onReview,
@@ -28,11 +33,14 @@ export function ReaderNotes({
   active: boolean;
   onCreate(): void;
   onEdit(note: ResearchNote): void;
+  onDeleted(id: string): Promise<void>;
+  notify(message: string, error?: boolean): void;
   onOrganize(): void;
   onQuiz(): void;
   onReview(note: ResearchNote): void;
   onOpenSource(source: SourceRef): void;
 }) {
+  const [deleting, setDeleting] = useState<ResearchNote | null>(null);
   return (
     <div className={styles.sidebarScroll}>
       <div className={styles.panelIntro}>
@@ -72,9 +80,25 @@ export function ReaderNotes({
               <ListChecks size={13} />
               用这份笔记复习
             </button>
+            <button
+              type="button"
+              disabled={active}
+              onClick={() => setDeleting(note)}
+            >
+              <Trash2 size={13} />
+              删除笔记
+            </button>
           </div>
         </article>
       ))}
+      {deleting && (
+        <DeleteNoteDialog
+          note={deleting}
+          notify={notify}
+          onClose={() => setDeleting(null)}
+          onDeleted={onDeleted}
+        />
+      )}
       {!notes.length && (
         <EmptyState
           icon={<NotebookPen size={22} />}

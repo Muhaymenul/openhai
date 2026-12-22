@@ -5,7 +5,7 @@ import type {
   ResearchNote,
   ResearchPaper,
 } from "@/lib/research/types";
-import { ArrowRight, Plus, Search } from "lucide-react";
+import { ArrowRight, Plus, Search, Settings } from "lucide-react";
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import dynamic from "next/dynamic";
@@ -28,11 +28,14 @@ const destinations = [
 ] as const;
 
 export function ResearchHome({
+  importedId,
   papers,
   onNavigate,
   onOpen,
   onUpload,
+  onSettings,
 }: {
+  importedId?: string;
   papers: ResearchPaper[];
   notes?: ResearchNote[];
   graph?: ResearchGraph;
@@ -41,8 +44,18 @@ export function ResearchHome({
   onOpenNote?(note: ResearchNote): void;
   onOpenGraph?(node?: GraphNode): void;
   onUpload(): void;
+  onSettings(): void;
 }) {
   const recent = recentReadingPaper(papers);
+  const imported = papers.find(
+    (paper) => paper.id === importedId && !paper.trashedAt,
+  );
+  const first = imported ?? recent ?? papers.find((paper) => !paper.trashedAt);
+  const action = imported
+    ? "阅读刚导入的论文"
+    : recent
+      ? "继续阅读"
+      : "开始阅读";
   const [searchOpen, setSearchOpen] = useState(false);
   const [discoveryOpen, setDiscoveryOpen] = useState(false);
   useEffect(() => {
@@ -65,7 +78,13 @@ export function ResearchHome({
       <div className={styles.home} data-research-home>
         <header className={styles.header}>
           <div className={styles.brand} aria-label="教研阅记">
-            <Image src="/logo.png" width={40} height={44} sizes="40px" alt="" />
+            <Image
+              src="/vendor/research-cover/brand.webp"
+              width={40}
+              height={44}
+              sizes="40px"
+              alt=""
+            />
             <span>教研阅记</span>
           </div>
           <div className={styles.headerActions}>
@@ -83,28 +102,51 @@ export function ResearchHome({
               <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
               导入论文
             </button>
+            <button
+              type="button"
+              className={styles.search}
+              onClick={onSettings}
+              aria-label="打开工作区设置"
+              title="工作区设置"
+            >
+              <Settings size={19} strokeWidth={1.5} aria-hidden="true" />
+            </button>
             <AccountMenu />
           </div>
         </header>
         <main className={styles.hero} aria-labelledby="research-home-title">
           <FloatingGallery suspended={searchOpen || discoveryOpen} />
           <div className={styles.content}>
-            <h1 id="research-home-title" className={styles.title}>
-              <span>让阅读，</span>
-              <span>通向发现。</span>
-            </h1>
-            {recent ? (
+            <div>
+              <h1 id="research-home-title" className={styles.title}>
+                <span>让阅读，</span>
+                <span>通向发现。</span>
+              </h1>
+              <p className={styles.guide}>
+                打开论文，向阅读助手提问，点引用核对原文。
+              </p>
+            </div>
+            {first ? (
               <button
                 type="button"
                 className={styles.resume}
-                onClick={() => onOpen(recent)}
-                title={"继续阅读：" + recent.title}
-                aria-label={"继续阅读：" + recent.title}
+                onClick={() => onOpen(first)}
+                title={first.title}
+                aria-label={action + "：" + first.title}
               >
-                继续阅读
+                {action}
                 <ArrowRight size={21} strokeWidth={1.5} aria-hidden="true" />
               </button>
-            ) : null}
+            ) : (
+              <button
+                type="button"
+                className={styles.resume}
+                onClick={() => onNavigate("library")}
+              >
+                去文献库看示例
+                <ArrowRight size={19} strokeWidth={1.5} aria-hidden="true" />
+              </button>
+            )}
           </div>
         </main>
         <button

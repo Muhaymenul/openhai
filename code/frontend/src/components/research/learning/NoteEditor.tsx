@@ -131,7 +131,11 @@ export function NoteEditor({
           </button>
           <NoteDraftStatus editor={editor} />
         </div>
-        <NoteDraftFeedback editor={editor} onSaveCopy={() => void save(true)} />
+        <NoteDraftFeedback
+          onRetrySave={() => void save()}
+          editor={editor}
+          onSaveCopy={() => void save(true)}
+        />
         {pendingLeave && editor.protectLeave && (
           <NoteLeaveConfirm
             disabled={busy}

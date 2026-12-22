@@ -28,7 +28,11 @@ export interface ReviewDeck {
   paperId: string;
   noteId?: string;
   noteVersion?: number;
+  /** Keep the collection usable without attributing note-based content to the PDF. */
+  sourceNoteDeleted?: boolean;
   runId?: string;
+  /** Set when all original questions had matching source excerpts at creation. */
+  checkedExcerpts?: boolean;
   title: string;
   contentRevision: string;
   questions: ReviewQuestion[];

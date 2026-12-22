@@ -175,4 +175,11 @@ describe("跨文献检索接口", () => {
     expect((await (await send({ query: "反馈" })).json()).indexed).toBe(false);
     expect(query).not.toHaveBeenCalled();
   });
+  it("含个人联系方式时不读取文献或调用索引", async () => {
+    const response = await send({ query: "请查联系信息 test@example.org" });
+    expect(response.status).toBe(422);
+    expect(await response.text()).not.toContain("test@example.org");
+    expect(activeWorkspace).not.toHaveBeenCalled();
+    expect(query).not.toHaveBeenCalled();
+  });
 });

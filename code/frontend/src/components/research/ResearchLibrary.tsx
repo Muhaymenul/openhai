@@ -1,7 +1,7 @@
 "use client";
 
 import type { ResearchPaper } from "@/lib/research/types";
-import { useAccountUser } from "./account/AccountGate";
+import { useAccountUser, usePdfLimit } from "./account/AccountGate";
 import {
   Check,
   ChevronDown,
@@ -349,6 +349,7 @@ export function LibraryView({
           <article key={paper.id} className={styles.paperCard}>
             <button
               className={`${styles.paperMain} ${layout === "grid" ? coverStyles.gridMain : coverStyles.listMain}`}
+              title={"打开阅读：" + paper.title}
               onClick={() => onOpen(paper)}
             >
               <PaperCover paper={paper} compact={layout === "list"} />
@@ -423,7 +424,7 @@ export function LibraryView({
       {data.papers.length === 0 && (
         <EmptyState
           title="文献库为空"
-          description="导入 PDF 开始阅读，或从回收站恢复论文。"
+          description="点击“导入示例”试读，或导入自己的 PDF。打开论文后，可以问阅读助手“作者的主要观点是什么？请标明页码。”"
         />
       )}
 
@@ -480,8 +481,9 @@ export function LibraryView({
                 </button>
                 <p role="status">
                   {needsKey
-                    ? "自动识别需要在右上角个人账户中配置 API 密钥。也可直接编辑下方信息。"
-                    : edit.metadataExtraction?.message || "保留已手动填写的信息。"}
+                    ? "自动识别需要在右上角个人账户中配置模型密钥。也可直接编辑下方信息。"
+                    : edit.metadataExtraction?.message ||
+                      "保留已手动填写的信息。"}
                 </p>
               </div>
               <label className={styles.formLabel}>
@@ -587,10 +589,12 @@ export function LibraryView({
 }
 
 export function UploadModal({
+  onReady,
   onClose,
   onRefresh,
   notify,
 }: {
+  onReady(paperId: string): void;
   onClose(): void;
   onRefresh(): Promise<void>;
   notify(message: string, error?: boolean): void;
@@ -602,6 +606,7 @@ export function UploadModal({
   const [failure, setFailure] = useState("");
   const [dragging, setDragging] = useState(false);
   const [autoMetadata, setAutoMetadata] = useState(true);
+  const maxPdfMB = usePdfLimit();
   const needsKey = useNeedsModelKey();
   const [stage, setStage] = useState("");
   const [metadataMessages, setMetadataMessages] = useState(
@@ -619,8 +624,8 @@ export function UploadModal({
     );
     if (selected.length !== list.length)
       notify("目前支持 PDF 文件，请选择 .pdf 文档。", true);
-    if (selected.some((file) => file.size > 100 * 1024 * 1024)) {
-      notify("单篇 PDF 请控制在 100 MB 内。", true);
+    if (selected.some((file) => file.size > maxPdfMB * 1024 * 1024)) {
+      notify(`单篇 PDF 请控制在 ${maxPdfMB} MB 内。`, true);
       return;
     }
     setFiles((current) => [
@@ -642,6 +647,7 @@ export function UploadModal({
     let count = 0;
     let currentFile = "";
     let metadataFailures = 0;
+    let lastPaperId = "";
     try {
       await uploadPendingPdfs(
         pending,
@@ -656,8 +662,10 @@ export function UploadModal({
             paper: ResearchPaper;
             imported?: boolean;
           }>("/papers", { method: "POST", body: form });
+          lastPaperId = imported.paper.id;
           if (
-            !needsKey && autoMetadata &&
+            !needsKey &&
+            autoMetadata &&
             imported.imported !== false &&
             !imported.paper.metadataExtraction
           ) {
@@ -698,6 +706,7 @@ export function UploadModal({
       );
       try {
         await onRefresh();
+        if (lastPaperId) onReady(lastPaperId);
         notify(
           "已导入 " +
             uploaded.current.size +
@@ -764,7 +773,7 @@ export function UploadModal({
             <Upload size={27} />
           </span>
           <strong>将 PDF 拖到这里，或点击选择</strong>
-          <p>支持多篇导入 · 单篇不超过 100 MB</p>
+          <p>支持多篇导入 · 单篇不超过 {maxPdfMB} MB</p>
         </button>
         {files.length > 0 && (
           <div className={styles.uploadFiles}>
@@ -816,7 +825,7 @@ export function UploadModal({
             自动识别论文信息
             <small>
               {needsKey
-                ? "可直接导入和阅读。需要自动识别时，请在右上角个人账户中配置 API 密钥。"
+                ? "可直接导入和阅读。需要自动识别时，请在右上角个人账户中配置模型密钥。"
                 : "将前两页文字发送至当前账户的模型，使用对应接口额度。"}
             </small>
           </span>
@@ -826,13 +835,14 @@ export function UploadModal({
           <input
             value={topic}
             onChange={(event) => setTopic(event.target.value)}
-            placeholder="例如：课堂评价与教学改进"
+            placeholder="留空使用工作区默认主题"
+            maxLength={500}
             disabled={uploading}
           />
         </label>
         <div className={styles.softInfo}>
           <ShieldCheck size={15} />
-          上传后，小组成员均可阅读此文献。识别结果可在文献库中核对、修改。
+          PDF 会保存到当前工作区。请只上传有权使用的资料，先移除个人敏感信息。
         </div>
       </div>
       <div className={styles.modalFooter}>

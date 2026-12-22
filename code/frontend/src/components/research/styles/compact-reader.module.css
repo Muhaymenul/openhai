@@ -79,7 +79,7 @@
     flex-shrink: 0;
   }
   .workspaceRoot[data-reading="true"] .readerTabs > button > span {
-    font-size: 11px;
+    font-size: 12px;
     padding-inline: 3px;
   }
   .workspaceRoot[data-reading="true"] .aiScroll,
@@ -103,7 +103,8 @@
   }
   .workspaceRoot[data-reading="true"] .aiComposer textarea {
     display: block;
-    height: 56px;
+    /* Do not move the privacy and retry actions between pointerdown and click. */
+    height: 72px;
     min-height: 56px;
     max-height: 112px;
     padding: 8px 10px;
@@ -111,15 +112,12 @@
     line-height: 1.5;
     overflow-y: auto;
   }
-  .workspaceRoot[data-reading="true"] .aiComposer textarea:focus {
-    height: 88px;
-  }
   .workspaceRoot[data-reading="true"] .aiComposer > div:last-child {
     margin-top: 4px;
     gap: 6px;
   }
   .workspaceRoot[data-reading="true"] .aiComposer > div:last-child > span {
-    font-size: 11px;
+    font-size: 12px;
     white-space: nowrap;
   }
   .workspaceRoot[data-reading="true"] .sidebar,

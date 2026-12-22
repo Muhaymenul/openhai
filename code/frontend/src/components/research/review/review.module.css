@@ -159,6 +159,20 @@
   overflow-wrap: anywhere;
 }
 
+.deckMenu {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.deckMenu button,
+.paused li button {
+  min-height: 30px;
+  font-size: 12px;
+}
+
 .total {
   flex-shrink: 0;
   padding-top: 4px;
@@ -395,13 +409,14 @@
 
 .paused li {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
-  gap: 14px;
+  gap: 8px;
   padding: 8px 0;
 }
 
 .paused li span {
-  flex: 1;
+  flex: 1 1 150px;
   min-width: 0;
   overflow-wrap: anywhere;
 }

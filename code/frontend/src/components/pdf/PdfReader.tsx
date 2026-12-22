@@ -233,6 +233,62 @@ export function PdfReader({
   });
 
   useEffect(() => {
+    const container = containerRef.current;
+    const viewer = pdfViewerRef.current;
+    if (
+      !compactToolbar ||
+      !container ||
+      !viewer ||
+      !pageCount ||
+      status ||
+      typeof ResizeObserver === "undefined"
+    )
+      return;
+
+    // Let PDF.js reflow its text, annotations and canvas together. A numeric
+    // scale chosen by the reader (buttons or pinch) takes precedence.
+    let width = container.offsetWidth;
+    const initialWidth = width;
+    let manualZoom = false;
+    let frame = 0;
+    const onScale = () => {
+      manualZoom = viewer.currentScaleValue !== "page-width";
+    };
+    viewerBus?.on("scalechanging", onScale);
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const next = container.offsetWidth;
+        if (!next || next === width || !viewer.pagesCount) return;
+        width = next;
+        // Stored positions retain a numeric scale from their old viewport.
+        const narrowResume =
+          !manualZoom &&
+          next < initialWidth * 0.8 &&
+          window.matchMedia("(max-width: 750px)").matches &&
+          container.scrollWidth > container.clientWidth;
+        if (viewer.currentScaleValue === "page-width" || narrowResume) {
+          viewer.currentScaleValue = "page-width";
+          container.scrollLeft = 0;
+        }
+      });
+    });
+    observer.observe(container);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      viewerBus?.off("scalechanging", onScale);
+    };
+  }, [
+    compactToolbar,
+    containerRef,
+    pageCount,
+    pdfViewerRef,
+    status,
+    viewerBus,
+  ]);
+
+  useEffect(() => {
     if (pageCount > 0 && !status) onPageChange?.(pageNumber);
   }, [pageNumber, pageCount, status, onPageChange]);
 
@@ -781,7 +837,9 @@ export function PdfReader({
                   container={readerRoot}
                   className={styles.moreToolsButton}
                   mode={continuousHighlight ? "highlight" : editMode}
-                  highlightLabel={onContinuousHighlight ? "连续高亮" : undefined}
+                  highlightLabel={
+                    onContinuousHighlight ? "连续高亮" : undefined
+                  }
                   commentEnabled={commentEnabled}
                   disabled={
                     !editorReady || saving || remoteUpdate || commentDraftActive

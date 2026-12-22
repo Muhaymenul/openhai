@@ -84,10 +84,12 @@ export function buildResearchContext(input: StartResearchRunInput) {
         ? knowledge.slice(0, 12)
         : [];
   let remaining = 100_000;
+  const providedPages: number[] = [];
   const pageText = selectedPages
     .map((page) => {
       const text = page.text.slice(0, Math.max(0, remaining));
       remaining -= text.length;
+      if (text.trim()) providedPages.push(page.page);
       return text ? `\n[p.${page.page}]\n${text}` : "";
     })
     .join("\n");
@@ -107,7 +109,7 @@ export function buildResearchContext(input: StartResearchRunInput) {
         : input.selection,
     answer_style: effectiveAnswerStyle(input),
     ...(input.context.memory ? { research_memory: input.context.memory } : {}),
-    provided_pages: selectedPages.map((page) => page.page),
+    provided_pages: providedPages,
     ...(input.learning
       ? {
           learning_source: input.learning.source,
@@ -193,6 +195,9 @@ export function researchContextScope(input: StartResearchRunInput): string {
   const context = buildResearchContext(input);
   return JSON.stringify({
     policy: "explicit-source-scope-v6",
+    ...(input.mode === "card" || input.mode === "analyze"
+      ? { cardEvidence: 3 }
+      : {}),
     answerStyle: effectiveAnswerStyle(input),
     ...(input.context.memory
       ? {

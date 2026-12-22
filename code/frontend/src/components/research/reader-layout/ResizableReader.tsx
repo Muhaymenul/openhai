@@ -22,14 +22,45 @@ import {
 } from "./layout-preferences";
 import styles from "./reader-layout.module.css";
 
+type Pane = "paper" | "split" | "assistant";
+
+export function revealMobileAssistant() {
+  if (window.matchMedia("(max-width: 750px)").matches)
+    document
+      .querySelector<HTMLButtonElement>("[data-show-reader-assistant]")
+      ?.click();
+}
+
 export function ResizableReader({
+  sourceJump,
   children,
   className = "",
 }: {
+  sourceJump?: number;
   children: ReactNode;
   className?: string;
 }) {
   const [pdf, assistant] = Children.toArray(children);
+  const [choice, setChoice] = useState<{ pane: Pane; sourceJump?: number }>({
+    pane: "split",
+    sourceJump,
+  });
+  const pane =
+    sourceJump && choice.sourceJump !== sourceJump ? "paper" : choice.pane;
+  function showPane(next: Pane) {
+    setChoice({ pane: next, sourceJump });
+  }
+  // Rotation can leave an already focused textarea in split mode.
+  // In that case there is no second focus event on typing or tapping.
+  function expandQuestion({ target }: { target: EventTarget }) {
+    if (
+      pane === "split" &&
+      target instanceof HTMLTextAreaElement &&
+      target.matches("[data-research-question]") &&
+      window.matchMedia("(max-width: 750px)").matches
+    )
+      showPane("assistant");
+  }
   const root = useRef<HTMLDivElement>(null);
   const drag = useRef<{
     pointer: number;
@@ -179,61 +210,95 @@ export function ResizableReader({
     setPreferences({ ...DEFAULT_READER_LAYOUT });
   }
   return (
-    <div
-      ref={root}
-      className={`${className} ${styles.layout}`}
-      data-reader-split="true"
-      data-pdf-width={width}
-      data-pdf-height={height}
-      data-dragging={dragging ? "true" : undefined}
-    >
-      {pdf}
-      <div className={styles.rail}>
-        <div
-          className={styles.separator}
-          role="separator"
-          tabIndex={0}
-          aria-label={
-            axis === "columns"
-              ? "调整 PDF 与阅读助手宽度"
-              : "调整 PDF 与阅读助手高度"
-          }
-          aria-orientation={axis === "columns" ? "vertical" : "horizontal"}
-          aria-valuemin={bounds.min}
-          aria-valuemax={bounds.max}
-          aria-valuenow={percent}
-          aria-valuetext={`PDF 区域 ${percent}%`}
-          title="拖动调整；方向键微调，Home / End 调至边界；双击恢复默认"
-          onPointerDown={startDrag}
-          onPointerMove={moveDrag}
-          onPointerUp={endDrag}
-          onPointerCancel={endDrag}
-          onLostPointerCapture={endDrag}
-          onKeyDown={onKey}
-          onDoubleClick={reset}
-        >
-          <GripVertical
-            className={styles.columnGrip}
-            size={18}
-            aria-hidden="true"
-          />
-          <GripHorizontal
-            className={styles.rowGrip}
-            size={20}
-            aria-hidden="true"
-          />
-        </div>
+    <>
+      <div
+        className={styles.paneControls}
+        role="group"
+        aria-label="切换手机阅读视图"
+      >
         <button
-          className={styles.resetButton}
           type="button"
-          aria-label="恢复默认阅读布局"
-          title="恢复默认阅读布局"
-          onClick={reset}
+          aria-pressed={pane === "paper"}
+          onClick={() => showPane("paper")}
         >
-          <RotateCcw size={14} />
+          原文
+        </button>
+        <button
+          type="button"
+          aria-pressed={pane === "split"}
+          onClick={() => showPane("split")}
+        >
+          对照
+        </button>
+        <button
+          type="button"
+          data-show-reader-assistant
+          aria-pressed={pane === "assistant"}
+          onClick={() => showPane("assistant")}
+        >
+          助手
         </button>
       </div>
-      {assistant}
-    </div>
+      <div
+        ref={root}
+        data-mobile-pane={pane}
+        onFocusCapture={expandQuestion}
+        onClickCapture={expandQuestion}
+        onInputCapture={expandQuestion}
+        className={`${className} ${styles.layout}`}
+        data-reader-split="true"
+        data-pdf-width={width}
+        data-pdf-height={height}
+        data-dragging={dragging ? "true" : undefined}
+      >
+        {pdf}
+        <div className={styles.rail}>
+          <div
+            className={styles.separator}
+            role="separator"
+            tabIndex={0}
+            aria-label={
+              axis === "columns"
+                ? "调整 PDF 与阅读助手宽度"
+                : "调整 PDF 与阅读助手高度"
+            }
+            aria-orientation={axis === "columns" ? "vertical" : "horizontal"}
+            aria-valuemin={bounds.min}
+            aria-valuemax={bounds.max}
+            aria-valuenow={percent}
+            aria-valuetext={`PDF 区域 ${percent}%`}
+            title="拖动调整；方向键微调，Home / End 调至边界；双击恢复默认"
+            onPointerDown={startDrag}
+            onPointerMove={moveDrag}
+            onPointerUp={endDrag}
+            onPointerCancel={endDrag}
+            onLostPointerCapture={endDrag}
+            onKeyDown={onKey}
+            onDoubleClick={reset}
+          >
+            <GripVertical
+              className={styles.columnGrip}
+              size={18}
+              aria-hidden="true"
+            />
+            <GripHorizontal
+              className={styles.rowGrip}
+              size={20}
+              aria-hidden="true"
+            />
+          </div>
+          <button
+            className={styles.resetButton}
+            type="button"
+            aria-label="恢复默认阅读布局"
+            title="恢复默认阅读布局"
+            onClick={reset}
+          >
+            <RotateCcw size={14} />
+          </button>
+        </div>
+        {assistant}
+      </div>
+    </>
   );
 }

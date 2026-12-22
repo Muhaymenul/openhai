@@ -99,11 +99,15 @@ def main():
     parser = argparse.ArgumentParser(description="教研阅记 · 停机备份与恢复")
     parser.add_argument("action", choices=["save", "verify", "restore"])
     parser.add_argument("path", type=Path)
-    parser.add_argument("--project", default=os.environ.get("COMPOSE_PROJECT_NAME", "openhai"))
+    marker = ROOT / "config/trial"
+    trial = marker.read_text("ascii") if marker.is_file() else None
+    parser.add_argument("--project", default=trial or os.environ.get("COMPOSE_PROJECT_NAME", "openhai"))
     args = parser.parse_args()
     if args.action == "verify":
         verify(args.path)
     else:
+        if trial and args.project != trial:
+            raise ValueError("公开测试版必须使用原部署的独立项目名，请核对 config/trial。")
         transfer(args.project, args.path, args.action == "restore")
 
 

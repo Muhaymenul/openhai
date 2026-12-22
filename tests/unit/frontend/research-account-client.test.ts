@@ -3,10 +3,15 @@ import {
   legacyDrafts,
   removeLegacyDrafts,
   requestAccount,
+  resetPassword,
   restoreLegacyDrafts,
   SESSION_KEY,
   syncStorage,
 } from "@/components/research/account/account";
+import {
+  executeAdmin,
+  getDashboard,
+} from "@/components/research/account/admin-client";
 import {
   bindWorkspaceSession,
   RECHECK_SESSION,
@@ -42,6 +47,90 @@ afterEach(() => {
 });
 
 describe("browser account changes", () => {
+  it("sends the remember choice and password recovery as separate unauthenticated requests", async () => {
+    const send = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        Response.json({
+          providers: [],
+          user: { sessionTag: tag, admin: false },
+        }),
+      )
+      .mockResolvedValueOnce(Response.json({ ok: true }));
+    vi.stubGlobal("fetch", send);
+    const credentials = { username: "student", password: "test-only-password" };
+    await requestAccount("POST", {
+      action: "register",
+      ...credentials,
+      remember: true,
+    });
+    await resetPassword(
+      credentials.username,
+      credentials.password,
+      "b".repeat(24),
+    );
+    expect(
+      send.mock.calls.map(([url, options]) => [
+        url,
+        options?.method,
+        JSON.parse(String(options?.body)),
+      ]),
+    ).toEqual([
+      [
+        "/api/research/account",
+        "POST",
+        { action: "register", ...credentials, remember: true },
+      ],
+      [
+        "/api/research/account",
+        "POST",
+        { action: "reset", ...credentials, code: "b".repeat(24) },
+      ],
+    ]);
+  });
+
+  it("pins both administrative reads and writes and rejects unexpected payloads", async () => {
+    vi.stubGlobal("window", {
+      location: new URL("https://group.test/workspace"),
+    });
+    const send = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        Response.json({
+          users: [],
+          settings: {},
+          metrics: {},
+          events: [],
+          backup: {},
+        }),
+      )
+      .mockResolvedValueOnce(Response.json({ ok: true }))
+      .mockResolvedValueOnce(Response.json({ ok: true }))
+      .mockResolvedValueOnce(
+        Response.json({ error: "需要管理员权限。" }, { status: 403 }),
+      );
+    vi.stubGlobal("fetch", send);
+    bindWorkspaceSession(tag);
+    const signal = new AbortController().signal;
+    await getDashboard(signal);
+    await executeAdmin({ action: "disable", id: "c".repeat(32) });
+    await expect(
+      executeAdmin({ action: "reset", id: "c".repeat(32) }),
+    ).rejects.toThrow("无法确认操作结果");
+    await expect(getDashboard(signal)).rejects.toThrow("需要管理员权限");
+    expect(send.mock.calls.map(([, options]) => options?.method)).toEqual([
+      "GET",
+      "POST",
+      "POST",
+      "GET",
+    ]);
+    for (const [url, options] of send.mock.calls) {
+      expect(url).toBe("/api/research/admin");
+      expect(options?.cache).toBe("no-store");
+      expect(new Headers(options?.headers).get("X-Session-Tag")).toBe(tag);
+    }
+  });
+
   it("quarantines pre-account drafts and restores only non-conflicting entries", () => {
     const storage = memoryStorage();
     for (const key of [note, question, review])

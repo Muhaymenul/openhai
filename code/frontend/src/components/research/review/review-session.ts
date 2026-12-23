@@ -1,5 +1,15 @@
 import type { ReviewDeck, ReviewQuestion } from "@/lib/research/review/types";
 
+// A missing or stale filter must never select an unrelated paper by position.
+export function directQuizPaperId(
+  activePapers: ReadonlyMap<string, unknown>,
+  paperFilter: string,
+): string | undefined {
+  if (paperFilter !== "all")
+    return activePapers.has(paperFilter) ? paperFilter : undefined;
+  return activePapers.size === 1 ? activePapers.keys().next().value : undefined;
+}
+
 export function reviewCounts(deck: ReviewDeck) {
   const questions = deck.questions.filter((question) => !question.excluded);
   const good = questions.filter(

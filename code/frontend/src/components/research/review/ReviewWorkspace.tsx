@@ -15,11 +15,15 @@ import type {
 } from "@/lib/research/types";
 import type { ReviewDeck } from "@/lib/research/review/types";
 import { errorText, patchJson, researchApi } from "../api";
-import { EmptyState, Loading } from "../ResearchUi";
+import { EmptyState, Loading, Modal } from "../ResearchUi";
 import shared from "../styles";
 import styles from "./review.module.css";
 import { ReviewPlayer } from "./ReviewPlayer";
-import { firstReviewQuestionId, reviewCounts } from "./review-session";
+import {
+  directQuizPaperId,
+  firstReviewQuestionId,
+  reviewCounts,
+} from "./review-session";
 
 export interface ReviewWorkspaceProps {
   papers: ResearchPaper[];
@@ -28,7 +32,7 @@ export interface ReviewWorkspaceProps {
   initialPaperId?: string;
   initialNoteId?: string;
   onOpenSource(source: SourceRef): void;
-  onOpenPaper(paperId: string): void;
+  onCreateQuiz(paperId: string): void;
   onRefresh?(): Promise<void>;
   notify(message: string, error?: boolean): void;
 }
@@ -40,7 +44,7 @@ export function ReviewWorkspace({
   initialPaperId,
   initialNoteId,
   onOpenSource,
-  onOpenPaper,
+  onCreateQuiz,
   notify,
 }: ReviewWorkspaceProps) {
   const [decks, setDecks] = useState<ReviewDeck[]>([]);
@@ -53,6 +57,7 @@ export function ReviewWorkspace({
   const [opening, setOpening] = useState("");
   const openLock = useRef(false);
   const [catalogOpen, setCatalogOpen] = useState(false);
+  const [choosingPaper, setChoosingPaper] = useState(false);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -122,6 +127,12 @@ export function ReviewWorkspace({
         ]),
     ).entries(),
   ];
+
+  function startQuiz() {
+    const paperId = directQuizPaperId(activePapers, paperFilter);
+    if (paperId) onCreateQuiz(paperId);
+    else setChoosingPaper(true);
+  }
 
   function removeDeck(id: string) {
     setDecks((current) => current.filter((deck) => deck.id !== id));
@@ -198,7 +209,7 @@ export function ReviewWorkspace({
             aria-label="筛选复习论文"
           >
             <option value="all">全部论文</option>
-            {papers.map((paper) => (
+            {Array.from(activePapers.values(), (paper) => (
               <option key={paper.id} value={paper.id}>
                 {paper.title}
               </option>
@@ -221,6 +232,17 @@ export function ReviewWorkspace({
               ))}
             </select>
           </label>
+        )}
+        {visible.length > 0 && (
+          <button
+            type="button"
+            className={shared.secondaryButton}
+            onClick={startQuiz}
+            disabled={loading || !!opening}
+          >
+            打开论文出题
+            <ArrowRight size={15} />
+          </button>
         )}
         <span className={styles.collectionCount} aria-live="polite">
           {loading ? "正在读取…" : visible.length + " 组复习集"}
@@ -328,16 +350,11 @@ export function ReviewWorkspace({
           title={available.length ? "这个范围里还没有复习集" : "还没有自测题"}
           description="从论文或阅读笔记中生成自测题，再来逐题练习。"
           action={
-            papers.length ? (
+            activePapers.size ? (
               <button
+                type="button"
                 className={shared.primaryButton}
-                onClick={() =>
-                  onOpenPaper(
-                    paperFilter !== "all" && activePapers.has(paperFilter)
-                      ? paperFilter
-                      : papers[0].id,
-                  )
-                }
+                onClick={startQuiz}
               >
                 打开论文出题
                 <ArrowRight size={15} />
@@ -346,6 +363,35 @@ export function ReviewWorkspace({
           }
         />
       ) : null}
+      {choosingPaper && (
+        <Modal
+          title="选择出题论文"
+          subtitle="选择一篇论文，再设置材料范围和题数。"
+          onClose={() => setChoosingPaper(false)}
+        >
+          <div className={styles.paperChoices}>
+            {Array.from(activePapers.values(), (paper) => (
+              <button
+                key={paper.id}
+                type="button"
+                onClick={() => onCreateQuiz(paper.id)}
+              >
+                <span>
+                  {paper.title}
+                  <small>
+                    {paper.authors || paper.filename}
+                    {paper.year ? " · " + paper.year : ""}
+                    {" · "}
+                    {paper.pageCount} 页
+                  </small>
+                </span>
+                <ArrowRight size={16} aria-hidden="true" />
+              </button>
+            ))}
+            {!activePapers.size && <p>暂无可用论文，请先到文献库导入。</p>}
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }

@@ -13,6 +13,7 @@ import {
   buildResearchContext,
   canReuseResearchSession,
   researchContextScope,
+  requestedPaperPages,
   researchSourcePaperIds,
 } from "./context-scope";
 import { effectiveAnswerStyle } from "./discussion/context";
@@ -27,8 +28,12 @@ import {
   verifiedPaperCard,
 } from "./paper-card";
 import { quizRequest, verifiedQuiz } from "./quiz";
-import { answerPageScope, checkAnswerCitations } from "./answer-citations";
-import { questionPolicy } from "./question-policy";
+import {
+  answerPageScope,
+  checkAnswerCitations,
+  missingQuotedFact,
+} from "./answer-citations";
+import { missingNameAnswer, questionPolicy } from "./question-policy";
 import { withProjectMemory } from "./memory/context";
 import { postgresEnabled } from "./postgres/client";
 import {
@@ -218,10 +223,26 @@ export async function startResearchRun(
   // Do not attach project memory or an unrelated conversation to a quiz.
   const quiz = input.learning?.task === "quiz" ? quizRequest(input) : undefined;
   const report = input.mode === "card" || input.mode === "analyze";
-  if (report) input = paperCardInput(input);
+  const requestedPages = !kind ? requestedPaperPages(input) : undefined;
+  if (requestedPages) {
+    // A fresh, page-only packet also scopes read_paper_text. Do not attach
+    // notes, project memory, related documents, concepts or tool pools.
+    input = {
+      ...input,
+      referenceConceptIds: [],
+      context: {
+        paper: input.context.paper,
+        pages: input.context.pages.filter((page) =>
+          requestedPages.includes(page.page),
+        ),
+        notes: [],
+        knowledge: [],
+      },
+    };
+  } else if (report) input = paperCardInput(input);
   else if (!quiz) input = await withProjectMemory(input);
   const paperSnapshot = report ? paperEvidenceHash(input.context) : undefined;
-  const contextScope = researchContextScope(input);
+  const contextScope = researchContextScope(input, requestedPages);
   const active = (await getResearchHistory(input.paperId, false)).find(
     (run) =>
       ["queued", "running"].includes(run.status) &&
@@ -234,7 +255,7 @@ export async function startResearchRun(
   );
   if (active) return active;
   const previous =
-    !quiz && input.mode === "ask"
+    !quiz && !requestedPages && input.mode === "ask"
       ? (await getResearchHistory(input.paperId, false)).find((run) =>
           canReuseResearchSession(run, input, contextScope),
         )
@@ -282,6 +303,14 @@ export async function startResearchRun(
     (sourcePool?.truncated
       ? "需要更多论文细节时，可从本次工具资料池按页检索；仅对实际查阅到的内容作论文归因。"
       : "");
+  const groundedQuestion =
+    input.mode === "ask" && !kind && !input.learning && answerStyle === "grounded";
+  const pageInstruction = requestedPages
+    ? "本次只查阅指定的 PDF 物理页。逐页单独作答，严格按每个 [p.N] 分段的原文概括，逐项标出实际页码，不可把其他页的判断归到这一页。页内依据不足时明确说明。" +
+      (context.paper_pages.length <= 32000
+        ? "\n<reading_context>\n" + context.paper_pages + "\n</reading_context>\n"
+        : "请用 read_paper_text 分次读取本次上下文。")
+    : "";
   const prompt =
     quiz?.prompt ??
     withResearchReplyStyle(
@@ -289,14 +318,32 @@ export async function startResearchRun(
         ? `${instructions[input.mode]}\n<reading_context>\n${contextText}\n</reading_context>`
         : answerStyle === "discussion"
           ? `围绕用户问题自由讨论，允许使用你已有的通识知识、理论、类比和相关参考概念。先直接回答，按问题需要展开；用户明确指定篇幅、句数、语言或格式时优先遵守。参考概念是可选解释框架，不相关时不必套用。背景知识和建议可以自然补充；论文作者观点用实际原文与页码支撑。需要更多论文证据时调用search_paper_text或read_paper_text按需查阅。${evidenceRules}\n\n用户问题：${input.question}\n\n本次参考资料：\n<reading_context>\n${contextText}\n</reading_context>`
-          : `${instructions[input.mode]}\n\n用户问题：${input.question}\n\n只使用本次context明确提供的资料。related_papers为空时不要引入其他论文或历史会话中的材料；education_library为空时不要添加知识库背景。${evidenceRules}context_truncated为true时，将结论范围限定到实际提供的片段；仅在影响回答时具体说明缺少哪项信息。`,
+          : `${instructions[input.mode]}\n\n用户问题：${input.question}\n\n只使用本次context明确提供的资料。${pageInstruction}${groundedQuestion ? "请先用 read_paper_text 或 read_selection 查阅本次材料，再答复。证据不足时简要说明无法核实的内容并建议核对，不猜测资料的主题、不列举无关材料。" : ""}related_papers为空时不要引入其他论文或历史会话中的材料；education_library为空时不要添加知识库背景。${evidenceRules}context_truncated为true时，将结论范围限定到实际提供的片段；仅在影响回答时具体说明缺少哪项信息。`,
     );
   if (report && prompt.length > 100_000)
     throw new ResearchError(
       "论文含有过多特殊字符，无法整理原文，请检查 PDF 文字层。",
       422,
     );
-  const remote = await getResearchProvider()
+  // Resolve before dispatch: even a transient unrelated token must not reach
+  // the stream, the provider conversation or the saved answer.
+  const missing = requestedPages?.filter((page) =>
+    page < 1 || page > input.context.paper.pageCount || !context.provided_pages.includes(page),
+  );
+  const noMatch = missing?.length || (groundedQuestion && missingQuotedFact(input.question, contextText));
+  const remote: ResearchBackendRun = noMatch
+    ? {
+        run_id: "local-evidence-" + requestId,
+        session_id: "",
+        document_id: input.paperId,
+        mode: input.mode,
+        status: "completed",
+        output: missing?.length
+          ? "本次材料缺少可读的 PDF 页码（" + missing.join("、") + "）。请核对物理页码、补充原文或仅询问可读页。"
+          : missingNameAnswer,
+        finished_at: new Date().toISOString(),
+      }
+    : await getResearchProvider()
     .start({
       request_id: requestId,
       context_scope: contextScope,
@@ -386,6 +433,16 @@ export async function startResearchRun(
     remote,
     input.context,
   );
+  if (noMatch) {
+    run.createdAt = run.updatedAt = run.finishedAt ?? now;
+    run.agents = [
+      {
+        name: "本次材料核对",
+        status: "completed",
+        output: missing?.length ? "指定页缺少原文，未调用模型。" : "未找到指定名称，未调用模型。",
+      },
+    ];
+  }
   await saveRun(run);
   return run;
 }
@@ -404,6 +461,8 @@ export async function getResearchRun(
 }
 export async function cancelResearchRun(runId: string): Promise<ResearchRun> {
   const local = await readRun(runId);
+  if (local.status === "completed" && local.id.startsWith("local-evidence-"))
+    return local;
   const remote = await getResearchProvider().cancel(runId);
   const updated = await mergeRun(local, remote);
   await saveRun(updated);

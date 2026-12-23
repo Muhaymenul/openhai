@@ -89,6 +89,19 @@ class ReviewTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([p["page"] for p in supplied["pages"]], [1, 3])
         self.assertEqual(supplied["sections"][0], dict(card["sections"][0], index=1))
 
+    def test_narrative_wrapper_and_missing_explanation_never_grant_approval(self):
+        rows = [dict(index=1, verdict="supported", links=[1], explanation="两处原文均支持。"),
+                dict(index=2, verdict="supported", links=[0])]
+        hints = {}
+        review = card_review._read_review(encode({"sections": rows}), narrative=True, hints=hints)
+        self.assertEqual([r.verdict for r in review.items], ["supported", "insufficient"])
+        self.assertEqual(hints[1][0], [1])
+        for invalid in [dict(verdict="supported", reason="支持。"), dict(index=2, reason="支持。")]:
+            with self.assertRaises(ValueError):
+                card_review._read_review(encode({"results": [invalid]}), narrative=True)
+        with self.assertRaises(ValueError):
+            card_review._read_review(encode({"sections": rows}), narrative=False)
+
     async def test_review_uses_only_unique_adjacent_page_with_literal_match(self):
         run, card, verdicts = fixture()
         section = card["sections"][0]

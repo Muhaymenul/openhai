@@ -4,11 +4,13 @@
 
 [公开测试版启动与管理](docs/software/public-test.md) · [阅读助手护栏](docs/software/guardrails.md) · [小组试用指南](docs/software/classroom.md) · [多用户与跨文献验收](tests/reports/多用户与跨文献验收.md) · [高亮和启动实测](tests/reports/高亮与课堂启动验收.md) · [系统架构](docs/software/architecture.md) · [部署与备份](docs/software/deployment.md) · [首次交付验收](tests/reports/验收报告.md)
 
+[测试入口](tests/README.md) · [回归用例](tests/openhai_agent_demo_user_test/web-regression.md) · [学生评分表](tests/openhai_agent_demo_user_test/student-scorecard.md) · [优化前后对比](tests/reports/web-regression-20261223.md) · [安全与私密反馈](SECURITY.md)
+
 **当前源码**　从 GitHub 下载的源码不含 Docker 镜像。首次运行请先按[从源码构建](docs/software/deployment.md#3从源码构建)准备四个镜像，再用 `python -B deploy/trial.py preview` 启动本机预览。已收到试用网址的同学使用浏览器即可。
 
-**阅读助手**　打开一篇论文，可生成结构化论文卡或总结研究方法。段落下方附有代表性原句及 PDF 页码。点击引文查看上下文，重点复核带有「待复核」提示的段落。自测支持每次生成 1 至 5 题，笔记和自测题均可单独删除。
+**阅读助手**　打开一篇论文，可生成结构化论文卡或总结研究方法。段落下方附有代表性原句及 PDF 页码。点击引文查看上下文，逐句检查相关原文能否支持整段观点。若要限定页面，可只打开一篇论文，取消选区，勾选「仅依据原文」，明确写出要查看的 PDF 页码。自测支持每次生成 1 至 5 题，笔记和自测题均可单独删除。
 
-**[旧版 Windows 完整包 · v0.2.0](https://github.com/Muhaymenul/openhai/releases/download/v0.2.0/OpenHai-Web-v0.2.0.zip)**　·　[发行说明与校验值](https://github.com/Muhaymenul/openhai/releases/tag/v0.2.0)　·　[组员试用指南](docs/software/classroom.md)
+**离线安装**　从 [GitHub Releases](https://github.com/Muhaymenul/openhai/releases/latest) 查看最近发行的安装包、版本说明与校验值。`main` 的更新不会自动替换已发布的安装包或运行中的服务。
 
 本版将 Web 工程放在根目录。[原桌面版](legacy/desktop/)和[小组原评审与补丁](legacy/desktop/docs/software/)按提交 [8ad8dc2](https://github.com/Muhaymenul/openhai/commit/8ad8dc28717aa41db84ca6728def7081797193ba) 原样归档，保留原项目的启动脚本和原始分析结果。两套部署请分别使用独立的配置目录与数据卷。当前 Web 版的旧库认领仅适用于原 Web 实例。
 

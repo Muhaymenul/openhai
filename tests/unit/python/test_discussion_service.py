@@ -72,6 +72,9 @@ async def test_free_discussion_reads_compact_context_not_the_entire_pool_and_kee
     first = await complete(service, request())
     assert first["status"] == "completed"
     assert "自由讨论" in providers[0].systems[0]
+    assert "教研阅记阅读助手" in providers[0].systems[0]
+    assert "本地论文阅读助手" not in providers[0].systems[0]
+    assert "无法查询实时信息" in providers[0].systems[0]
     assert "允许使用你的通识知识" in providers[0].systems[0]
     assert "只使用此轮绑定" not in providers[0].systems[0]
     assert "SMALL_SELECTION_AND_CONCEPT" in json.dumps(providers[0].inputs)

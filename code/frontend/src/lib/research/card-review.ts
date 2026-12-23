@@ -9,6 +9,16 @@ interface CardSection {
   page: number;
 }
 
+const pointers = z.array(z.object({
+  text: z.string().trim().min(1).max(1200),
+  page: z.number().int().positive().optional(),
+  quote: z.string().trim().min(12).max(320).optional(),
+}).strict()).max(32);
+export interface ReviewHints {
+  evidence?: z.infer<typeof pointers>;
+  question?: string;
+}
+
 // Do not rely on array position, model-provided page numbers or verdicts
 // embedded in the draft. Only the review turn can supply decisions.
 const response = z
@@ -19,6 +29,8 @@ const response = z
         z
           .object({
             index: z.number().int().min(1).max(6),
+            evidence: pointers.optional(),
+            question: z.string().trim().min(6).max(200).optional(),
             corrected_page: z.number().int().positive().optional(),
             verdict: z.enum([
               "supported",
@@ -100,6 +112,7 @@ export function flagMismatch(
 export function readCardReview(
   raw: unknown,
   sections: CardSection[],
+  hints?: Map<number, ReviewHints>,
 ): CardReview {
   const unavailable: CardReview = { status: "unavailable", items: [] };
   const parsed = response.safeParse(raw);
@@ -123,5 +136,7 @@ export function readCardReview(
       page: decision.corrected_page ?? section.page,
     });
   }
+  for (const { index, evidence, question } of parsed.data.items)
+    hints?.set(index, { evidence, question });
   return { status: "completed", items };
 }

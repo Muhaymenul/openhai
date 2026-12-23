@@ -110,8 +110,10 @@
   .workspaceRoot .answerSources > span {
     color: var(--secondary-ink);
   }
-  .workspaceRoot .readerSidebar :is(small, .recentDiscussions small) {
-    font-size: 13px;
+  .workspaceRoot .readerSidebar :is(small, .recentDiscussions small, .mutedSmall, .runningTag) {
+    font-size: 14px;
+    white-space: normal;
+    overflow-wrap: anywhere;
     color: var(--secondary-ink);
     line-height: 1.5;
   }

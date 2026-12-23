@@ -26,7 +26,7 @@
 
 ## 按改动选择验证
 
-从仓库根目录运行。以下入口与 [GitHub Actions](.github/workflows/ci.yml) 对应。涉及多层时分别验证，修复缺陷时补能复现原问题的回归用例。
+先按[测试指南](tests/README.md)确认测试环境、用例与记录方式。涉及敏感问题遵循[安全说明](SECURITY.md)。从仓库根目录运行。以下入口与 [GitHub Actions](.github/workflows/ci.yml) 对应。涉及多层时分别验证，修复缺陷时补能复现原问题的回归用例。
 
 **部署、升级和备份**　使用 Python 3.12。改动 Compose 时，另按 CI 的 `release` 作业设置临时配置并校验，避免读取生产凭据。
 

@@ -212,6 +212,7 @@ export function SearchView({
 export function TasksSettings({
   initialTab = "tasks",
   returnPaper,
+  returnPage,
   history,
   papers,
   onRefresh,
@@ -220,12 +221,17 @@ export function TasksSettings({
 }: {
   initialTab?: "tasks" | "settings";
   returnPaper?: ResearchPaper;
+  returnPage?: number;
   history: ResearchRun[];
   papers: ResearchPaper[];
   onRefresh(): Promise<void>;
   onOpenSource(source: SourceRef): void;
   notify(message: string, error?: boolean): void;
 }) {
+  function resumeReading() {
+    if (returnPaper)
+      onOpenSource({ paperId: returnPaper.id, page: returnPage });
+  }
   const [tab, setTab] = useState<"tasks" | "settings" | "planner">(initialTab);
   const [saving, setSaving] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -317,7 +323,7 @@ export function TasksSettings({
           type="button"
           title={returnPaper.title}
           className={styles.returnToPaper}
-          onClick={() => onOpenSource({ paperId: returnPaper.id })}
+          onClick={resumeReading}
         >
           <BookOpen size={16} />
           返回阅读<span>{returnPaper.title}</span>
@@ -538,9 +544,7 @@ export function TasksSettings({
                       <button
                         type="button"
                         className={styles.skipToQuestion}
-                        onClick={() =>
-                          onOpenSource({ paperId: returnPaper.id })
-                        }
+                        onClick={resumeReading}
                       >
                         返回阅读
                       </button>

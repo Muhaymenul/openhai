@@ -95,6 +95,42 @@ function response(output: string, changes: Partial<ResearchBackendRun> = {}) {
 }
 
 describe("answer page and document boundaries", () => {
+  const primaryOnly = {
+    paperId: "primary",
+    answerPageScope: [{ paperId: "primary", pages: [1, 2, 10, 14] }],
+  };
+
+  it("recognizes English page lists and checks each page against the single document", () => {
+    for (const text of ["pages 10 and 14", "Pages 10, 14", "pp. 10 & 14"]) {
+      const checked = checkAnswerCitations(text, primaryOnly);
+      expect(checked).toContain("[p.10]");
+      expect(checked).toContain("[p.14]");
+      expect(checkAnswerCitations(checked, primaryOnly)).toBe(checked);
+    }
+    expect(checkAnswerCitations("See page 2.", primaryOnly)).toBe("See page [p.2].");
+    expect(checkAnswerCitations("pages 10, 99, and 14", primaryOnly))
+      .toBe("pages [p.10], （页码 99 未在本次材料中定位，请核对原文）, and [p.14]");
+  });
+  it("leaves years, prose, links, code, ranges and ambiguous sources intact", () => {
+    const text = "In 2026, 10 and 14 cases. page 2025, page 1.2, pages 1–5. " +
+      "[pages 10 and 14](https://example.org/) \x60page 2\x60\n\x60\x60\x60\npage 14\n\x60\x60\x60";
+    expect(checkAnswerCitations(text, primaryOnly)).toBe(text);
+    const list = "pages 10 and 14";
+    expect(checkAnswerCitations(list, { paperId: "primary" })).toBe(list);
+    expect(checkAnswerCitations(list, {
+      ...primaryOnly,
+      answerPageScope: [...primaryOnly.answerPageScope, { paperId: "related", pages: [1] }],
+    })).toBe(list);
+  });
+  it("retains links in completed English answers", async () => {
+    const input = request();
+    input.sourcePaperIds = ["primary"];
+    input.question = "Summarize this article.";
+    provider.start.mockResolvedValue(response("See pages 1 and 2."));
+    const run = await startResearchRun(input);
+    expect(answerSources(run, input.context.paper).map((s) => s.page)).toEqual([1, 2]);
+  });
+
   it("keeps the same scope through streaming, refresh and note extraction", async () => {
     const input = request();
     const answer = [

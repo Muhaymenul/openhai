@@ -20,7 +20,11 @@
 /tmp/
 *.pem
 *.key
+*.pfx
+*.p12
 *.dump
+*.tar.gz
+*.sqlite3
 *.sqlite
 *.db
 *.zip

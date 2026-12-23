@@ -11,6 +11,7 @@ import {
   buildResearchContext,
   canReuseResearchSession,
   researchContextScope,
+  requestedPaperPages,
 } from "@/lib/research/context-scope";
 import {
   startResearchRun,
@@ -369,6 +370,96 @@ describe("free discussion with bounded evidence", () => {
       contextSummary: { pages: [53, 54] },
     });
   });
+  it("明确仅查指定页时会话隔离，工具和提示只含指定物理页", async () => {
+    const req = {
+      ...input(),
+      selection: undefined,
+      answerStyle: "grounded" as const,
+      question: "请只查阅本论文 PDF 第10页和第14页，每页分别概括一句，标注 pages 10 and 14。",
+    };
+    req.context.pages.push(
+      { page: 10, text: "十页证据。" },
+      { page: 14, text: "十四页证据。" },
+    );
+    await startResearchRun({ ...req, question: "本文的研究方法是什么？" });
+    const run = await startResearchRun(req);
+    expect(run.contextSummary?.pages).toEqual([10, 14]);
+    const payload = boundary.start.mock.calls[1][0];
+    expect(payload.session_id).toBeUndefined();
+    expect(payload.source_documents).toBeUndefined();
+    for (const body of [payload.prompt, payload.context]) {
+      expect(body).toContain("[p.10]");
+      expect(body).toContain("[p.14]");
+      expect(body).not.toContain("UNRELATED-FIRST-PAGE");
+      expect(body).not.toContain("Learners monitor");
+    }
+    const single = await startResearchRun({ ...req, question: "仅依据第14页概括。" });
+    expect(single.contextSummary?.pages).toEqual([14]);
+    expect(boundary.start.mock.calls[2][0].session_id).toBeUndefined();
+    const missing = await startResearchRun({ ...req, question: "只看第10、15页。" });
+    expect(missing.answer).toContain("缺少可读的 PDF 页码（15）");
+    expect(boundary.start).toHaveBeenCalledTimes(3);
+  });
+  it("不缩减选区、讨论、例子、范围或跨论文的上下文", () => {
+    const req = {
+      ...input(),
+      answerStyle: "grounded" as const,
+      question: "请只查第10页和第14页。",
+    };
+    expect(requestedPaperPages(req)).toBeUndefined();
+    const one = { ...req, selection: undefined };
+    for (const question of [
+      "请只查第10页至第14页", "只看第10-14页", "例如只看第10页", "第10页上写了什么？",
+      "只看第10页或第14页", "只看第10页，再结合全文说明。",
+    ]) expect(requestedPaperPages({ ...one, question })).toBeUndefined();
+    expect(requestedPaperPages({ ...one, mode: "card" })).toBeUndefined();
+    expect(requestedPaperPages({ ...one, answerStyle: "discussion" })).toBeUndefined();
+    expect(requestedPaperPages({ ...one, sourcePaperIds: ["paper-one", "other"] })).toBeUndefined();
+  });
+  it("在启动流式请求前核对具名数据，缺失时只保存本次材料不足的说明", async () => {
+    const run = await startResearchRun({
+      ...input(),
+      answerStyle: "grounded",
+      question: "本文所称的“远山课改项目”第三年的平均分是多少？请给出依据。",
+    });
+    expect(boundary.start).not.toHaveBeenCalled();
+    expect(run.status).toBe("completed");
+    expect(run.answer).toContain("未找到引号内的名称");
+    expect(run.answer).not.toContain("UNRELATED");
+    expect((await getResearchRun(run.id)).answer).toBe(run.answer);
+    expect(boundary.status).not.toHaveBeenCalled();
+  });
+  it("名称在本篇、选区或明确选定的其他论文中时正常查询", async () => {
+    const question = "文中提到的「远山课改项目」样本量是多少？";
+    const request = { ...input(), question, answerStyle: "grounded" as const };
+    request.context.related![0].pages[0].text = "远山课改项目";
+    await startResearchRun(request);
+    expect(boundary.start).not.toHaveBeenCalled();
+    await startResearchRun({
+      ...request,
+      sourcePaperIds: ["paper-one", "other-paper"],
+    });
+    await startResearchRun({
+      ...request,
+      selection: { ...request.selection!, text: "远山课改项目的选区" },
+    });
+    request.context.pages[0].text = "远 山\n课改 项目";
+    await startResearchRun(request);
+    expect(boundary.start).toHaveBeenCalledTimes(3);
+  });
+  it("不拦截自由讨论、假设情景、普通概念和比较题", async () => {
+    const question = "文中提到的“远山课改项目”样本量是多少？";
+    await startResearchRun({ ...input(), question, answerStyle: "discussion" });
+    for (const prompt of [
+      "如果把本文的方法用于“远山课改项目”，样本量是多少？",
+      "本文如何界定“远山课改项目”？",
+      "论文中“学习成效”的平均值是多少？",
+      "比较“远山课改项目”和“湖畔试点”的样本量，给出页码。",
+    ]) {
+      await startResearchRun({ ...input(), question: prompt, answerStyle: "grounded" });
+    }
+    expect(boundary.start).toHaveBeenCalledTimes(5);
+  });
   it("continues a matching discussion and never crosses to source-only mode or a different selection", async () => {
     const request = input();
     request.referenceConceptIds = ["srl"];
@@ -477,6 +568,9 @@ describe("paper card evidence", () => {
       version: 3,
       title: "paper-one",
       quotes: 2,
+      questions: [53, 54, 53].map(page => expect.objectContaining({
+        source: expect.objectContaining({ page, paperId: "paper-one" }),
+      })),
       review: { status: "unavailable", items: [] },
     });
     expect(run.answer).not.toContain(validCard().sections[0].summary);

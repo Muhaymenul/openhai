@@ -3,6 +3,8 @@ import {
   paperEvidenceHash,
   verifiedPaperCard,
 } from "@/lib/research/paper-card";
+import { sentenceReview, cardQuestions } from "@/lib/research/card-sentences";
+import type { CardReviewItem } from "@/lib/research/types";
 import { matchesPdfQuote } from "@/lib/research/pdf-quote";
 import type { ResearchContext, ResearchRun } from "@/lib/research/types";
 
@@ -114,6 +116,28 @@ describe("source-only paper reports", () => {
     },
   );
 
+  it.each(["analyze", "card"] as const)("skips only stacked leading PDF footnotes in %s",async mode=>{
+    const body="参见《地方读者史》中①书信和②访谈资料。";
+    const quote="⑧ \n⑨ "+body;
+    const pages=[source.pages[0],{page:4,text:quote}];
+    const context={...source,pages};
+    const run:ResearchRun={
+      id:"footnotes",paperId:source.paper.id,contentRevision:source.paper.contentRevision,
+      paperSnapshot:paperEvidenceHash(context),status:"completed",mode,question:"研读本文",
+      answer:"",createdAt:source.paper.createdAt,updatedAt:source.paper.updatedAt,
+    };
+    const generate=(q:string)=>verifiedPaperCard(run,JSON.stringify({
+      title:source.paper.title,sourceOnly:true,sections:[sections[0],{...sections[1],quote:q}],
+    }),context);
+    const result=await generate(quote);
+    expect(result.status).toBe("completed");
+    expect(result.answer).toContain("> "+body+" [p.4]");
+    if(mode==="card") expect(result.cardEvidence?.questions?.[1].source.quote).toBe(body);
+    expect(matchesPdfQuote(pages[1].text,body)).toBe(true);
+    expect(pages[1].text).toBe(quote);
+    expect((await generate("⑦⑨ "+body)).status).toBe("failed");
+  });
+
   it("blocks a real passage assigned to another page even in source-only mode", async () => {
     const result = await render("analyze", [
       { ...sections[0], page: 4 },
@@ -194,8 +218,16 @@ describe("paragraph reports", () => {
     expect(run.status).toBe("completed");
     expect(run.answer).toContain(first);
     expect(run.answer).toContain("待复核");
-    expect(run.answer).not.toContain(second);
+    expect(JSON.stringify(run)).not.toContain(second);
     expect(run.cardEvidence?.review?.status).toBe("unavailable");
+    expect(run.cardEvidence?.review?.items).toEqual([]);
+    expect(run.cardEvidence?.review?.local).toHaveLength(1);
+    const local = run.cardEvidence?.review?.local?.[0];
+    expect(local).not.toHaveProperty("verdict");
+    expect(local?.sentences?.map(s=>s.text).join("")).toBe(first);
+    expect(local?.sentences?.[0].source?.page).toBe(1);
+    expect([4,9]).toContain(local?.sentences?.[1].source?.page);
+    expect(local?.sentences?.[1].status).toBe("related");
   });
   it.each(["partial", "supported", "contradicted"])("applies %s independently of source checks", async (verdict) => {
     const run = await paragraphs({status:"completed",items:[
@@ -314,15 +346,82 @@ describe("complete paragraphs and usable question prompts", () => {
     expect(run.cardEvidence?.review?.items[0]?.verdict).toBe("supported");
   });
 
-  it("refers to verified passages in order, without slicing quotations", async () => {
+  it("asks about the actual paper with one verified page per question", async () => {
     const report = await generate("作者追溯共同富裕的历史条件。");
     const questions = report.answer.split("## 三个自测问题")[1];
-    expect(questions).toContain("第 1 处引文");
-    expect(questions).toContain("第 2 处引文");
-    expect(questions).not.toMatch(/…|第 3 处|作者运用唯物史观/);
+    expect(questions).toContain("共同富裕");
+    expect(questions).toContain("生产力");
+    expect(questions).not.toMatch(/…|第 \d 处引文/);
+    expect(report.cardEvidence?.questions?.map(q=>q.source.page)).toEqual([1,4,1]);
     const sourceOnly = await render("card");
     const prompts = sourceOnly.answer.split("## 三个自测问题")[1];
-    expect(prompts).toContain("第 3 处引文");
-    expect(prompts).toContain("第 5 处引文");
+    const tests = sourceOnly.cardEvidence?.questions;
+    expect(tests?.map(q => q.source.page)).toEqual([1,8,15]);
+    for (const {question,source: ref} of tests!) {
+      expect(prompts).toContain(question + " [p." + ref.page + "]");
+      expect(ref.quote).toEqual(source.pages.find(p=>p.page===ref.page)?.text);
+    }
+  });
+});
+
+describe("sentence-level grounding and visible quotation checks", () => {
+  const run={paperId:"selected",contentRevision:"current"} as ResearchRun;
+  const original="成熟的政治整合能力与强大的组织韧性";
+  const typo=original.replace("治","洽");
+  const quote="作者认为，"+original+"具有重要意义。";
+  const other="作者讨论了农村地区的报刊传播路径。";
+  const pages=new Map([[16,quote],[18,other]]);
+  function review(claim:string):CardReviewItem {
+    return {index:1,heading:"概括",verdict:"supported",reason:"对应原文",page:16,claim};
+  }
+
+  it.each(["作者提到“"+typo+"”。","作者提到"+typo+"。"])("repairs a uniquely matched typo, preserving the whole paragraph", first=>{
+    const second="另有关于报刊传播路径的说明。";
+    const item=review(first+" "+second);
+    const result=sentenceReview(run,pages)(item.claim,16,quote,item,{
+      evidence:[{text:first,page:16,quote},{text:second,page:18,quote:other}],
+    });
+    expect(result).toBe(first.replace(typo,original)+" "+second);
+    expect(item.claim).toBe(result);
+    expect(item.sentences?.map(s=>s.source?.page)).toEqual([16,18]);
+    expect(item.sentences?.[0].corrections?.[0].source).toMatchObject({
+      page:16,paperId:"selected",contentRevision:"current",
+    });
+    expect(quote).toContain(item.sentences?.[0].corrections?.[0].after);
+  });
+
+  it("does not rewrite ambiguous, qualified or non-verbatim claims",()=>{
+    const claim="作者提到“"+typo+"”。";
+    const item=review(claim);
+    expect(sentenceReview(run,new Map([[16,quote],[17,quote]]))(claim,16,quote,item)).toBe(claim);
+    expect(item.sentences?.[0]).toMatchObject({status:"check",reason:expect.stringContaining("转述")});
+    const denied="作者认为“"+original.replace("政治","不治")+"”。";
+    expect(sentenceReview(run,pages)(denied,16,quote,item)).toBe(denied);
+  });
+
+  it("rejects fabricated pointers, even when familiar words are present",()=>{
+    const claim="作者据此论述政治整合能力。";
+    const item=review(claim);
+    sentenceReview(run,pages)(claim,16,quote,item,{evidence:[{text:claim,page:18,quote}]});
+    expect(item.verdict).toBe("partial");
+    expect(item.sentences?.[0].status).toBe("check");
+    expect(item.sentences?.[0].source?.page).not.toBe(18);
+  });
+
+  it("removes circled note numbers only from prompts, preserving their anchors",()=>{
+    const marked = "① "+quote;
+    const result=cardQuestions(run,[{page:16,quote:marked},{page:18,quote:other}]);
+    expect(result[0].question).not.toContain("①");
+    expect(result[0].source.quote).toBe(marked);
+  });
+
+  it("chooses on-topic questions and keeps distinct text anchors on a shared page",()=>{
+    const question="作者如何理解政治整合能力与组织韧性？";
+    const result=cardQuestions(run,[{page:16,quote,question},
+      {page:16,quote:other,question:"报刊传播与 RAG 算法有哪些关联？"}]);
+    expect(result[0].question).toBe(question);
+    expect(result[1].question).not.toContain("RAG");
+    expect(result.map(r=>r.source.quote)).toEqual([quote,other,quote]);
+    expect(new Set(result.map(r=>r.question)).size).toBe(3);
   });
 });

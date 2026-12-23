@@ -6,7 +6,8 @@ import workspace from "../../styles";
 import { MessageSquare, Pencil, RotateCcw, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { canEditQuestion } from "../reader-actions";
-import { currentReport, isPaperReport } from "../paper-report";
+import { discussionGroups, versionPreview } from "./versions";
+import { isPaperReport } from "../paper-report";
 
 export function RunActions({
   run,
@@ -24,7 +25,13 @@ export function RunActions({
   onClear(): void;
 }) {
   return (
-    <div className={styles.actions} role="group" aria-label="管理本篇对话">
+    <div
+      className={styles.actions}
+      data-discussion-actions
+      tabIndex={-1}
+      role="group"
+      aria-label="管理本篇对话"
+    >
       {run && canEditQuestion(run) && (
         <button type="button" disabled={active} onClick={onEdit}>
           <Pencil size={13} />
@@ -37,20 +44,24 @@ export function RunActions({
           {run.status === "completed" ? "重新生成" : "重试"}
         </button>
       )}
-      {run && (
-        <button type="button" disabled={active} onClick={onDelete}>
-          <Trash2 size={13} />
-          删除本条
-        </button>
-      )}
-      <button
-        type="button"
-        data-clear-discussion
-        disabled={active}
-        onClick={onClear}
-      >
-        清空对话
-      </button>
+      <details className={styles.manage} key={run?.id}>
+        <summary>删除与清空</summary>
+        <div>
+          {run && (
+            <button type="button" disabled={active} onClick={onDelete}>
+              <Trash2 size={14} /> 删除本条
+            </button>
+          )}
+          <button
+            type="button"
+            data-clear-discussion
+            disabled={active}
+            onClick={onClear}
+          >
+            清空对话
+          </button>
+        </div>
+      </details>
     </div>
   );
 }
@@ -96,34 +107,60 @@ export function RecentDiscussions({
   onOpen(run: ResearchRun): void;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const recent = runs
-    .filter(
-      (entry) =>
-        entry.paperId === paperId &&
-        entry.id !== currentRunId &&
-        entry.mode !== "graph",
-    )
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const recent = discussionGroups(runs, paperId, currentRunId);
   if (!recent.length) return null;
+  function version(entry: ResearchRun, number: number) {
+    const stamp = new Date(entry.createdAt);
+    const time = Number.isNaN(stamp.valueOf())
+      ? ""
+      : stamp.toLocaleTimeString("zh-CN", {
+          hour12: false,
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+        });
+    const preview = versionPreview(entry, paperId, revision);
+    return (
+      <button
+        key={entry.id}
+        type="button"
+        className={styles.entry}
+        aria-current={entry.id === currentRunId ? "true" : undefined}
+        disabled={active || entry.id === currentRunId}
+        onClick={() => onOpen(entry)}
+      >
+        <span>
+          <MessageSquare size={14} aria-hidden="true" />{" "}
+          {isPaperReport(entry.mode)
+            ? entry.mode === "card"
+              ? "论文卡"
+              : "研究方法与证据"
+            : runContextMetadata(entry).question.slice(0, 75)}
+        </span>
+        <small>
+          {entry.id === currentRunId ? "正在查看 · " : ""}第 {number} 次 ·{" "}
+          {displayDate(entry.createdAt)} {time} ·{" "}
+          {entry.status === "cancelled" ? "已停止" : runLabels[entry.status]}
+        </small>
+        {preview && <small>{preview}</small>}
+      </button>
+    );
+  }
   return (
-    <div className={workspace.recentDiscussions}>
+    <div className={workspace.recentDiscussions + " " + styles.recent}>
       <h4>近期讨论</h4>
-      {(expanded ? recent : recent.slice(0, 4)).map((entry) => (
-        <button key={entry.id} disabled={active} onClick={() => onOpen(entry)}>
-          <MessageSquare size={13} />
-          <span>
-            {isPaperReport(entry.mode)
-              ? `${entry.mode === "card" ? "论文卡" : "研究方法与证据"} · ${
-                  entry.status === "completed"
-                    ? currentReport(entry, paperId, revision)
-                      ? "已定位引文"
-                      : "历史记录，需重新核验"
-                    : runLabels[entry.status]
-                }`
-              : runContextMetadata(entry).question.slice(0, 75)}
-          </span>
-          <small>{displayDate(entry.createdAt)}</small>
-        </button>
+      {(expanded ? recent : recent.slice(0, 4)).map((group) => (
+        <div key={group[group.length - 1].id} className={styles.versions}>
+          {version(group[0], group.length)}
+          {group.length > 1 && (
+            <details>
+              <summary>同题的其他版本（{group.length - 1}）</summary>
+              {group
+                .slice(1)
+                .map((entry, i) => version(entry, group.length - i - 1))}
+            </details>
+          )}
+        </div>
       ))}
       {recent.length > 4 && (
         <button
@@ -131,7 +168,7 @@ export function RecentDiscussions({
           aria-expanded={expanded}
           onClick={() => setExpanded(!expanded)}
         >
-          {expanded ? "收起历史" : "展开更多历史（" + recent.length + " 条）"}
+          {expanded ? "收起历史" : "展开更多历史（" + recent.length + " 组）"}
         </button>
       )}
     </div>

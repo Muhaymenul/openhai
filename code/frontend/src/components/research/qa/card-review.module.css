@@ -108,3 +108,52 @@
 .item button:hover {
   background: #eaf5ef;
 }
+
+.review.review,
+.notice.notice,
+.item :is(span, button) {
+  font-size: 14px;
+}
+.sentences > div {
+  border-inline-start: 3px solid #c1d8cb;
+  padding: 5px 9px;
+  margin-block: 8px;
+}
+.sentences > [data-check="true"] {
+  border-color: #a76322;
+  background: #fff8ec;
+}
+.sentences [data-check="true"] strong {
+  color: #804209;
+}
+.questions li {
+  margin-block: 12px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.questions button,
+.sentences button {
+  display: block;
+  max-width: 100%;
+  margin-block-start: 6px;
+  border: 0;
+  border-radius: 4px;
+  padding: 6px 9px;
+  background: #eef5f1;
+  color: #1e5241;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.questions button:hover,
+.sentences button:hover {
+  text-decoration: underline;
+}
+.questions button:focus-visible,
+.review :is(button, summary):focus-visible {
+  outline: 2px solid #24583d;
+  outline-offset: 1px;
+}

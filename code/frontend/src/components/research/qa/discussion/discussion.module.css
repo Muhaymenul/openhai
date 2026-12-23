@@ -207,13 +207,72 @@
   outline: 2px solid #24583d;
   outline-offset: 1px;
 }
-.actions button:nth-last-child(-n + 2) {
+.actions:focus,
+.manage summary:focus-visible,
+.versions :is(summary, button):focus-visible {
+  outline: 2px solid #24583d;
+  outline-offset: 1px;
+}
+.manage {
+  margin-left: auto;
+}
+.manage summary,
+.versions summary {
+  color: #345843;
+  padding-block: 8px;
+  cursor: pointer;
+}
+.manage > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.manage button {
   color: #822f20;
 }
-.actions button:last-child {
-  margin-left: auto;
-  color: #884231;
+.controls,
+.actions,
+.history,
+.history article > p + p,
+.recent.recent :is(h4, button, summary, small),
+.waiting.waiting {
+  font-size: 14px;
+  color: #485b50;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
 }
+.versions {
+  border-block-start: 1px solid #e0e7e1;
+  padding-block: 6px;
+}
+.versions details {
+  padding-left: 12px;
+  border-left: 2px solid #e0e7e1;
+}
+.versions .entry {
+  display: grid;
+  width: 100%;
+  padding: 8px 6px;
+  gap: 3px;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.entry span {
+  font-size: 15px;
+  color: #233c2e;
+  font-weight: 500;
+}
+.entry[aria-current],
+.entry:enabled:hover {
+  background: #f1f5f1;
+}
+.entry:disabled {
+  cursor: default;
+}
+
 .recovery {
   padding: 7px 10px;
   border-left: 3px solid #994621;

@@ -29,6 +29,7 @@ import {
 import selectionStyles from "./annotations/selection.module.css";
 import { responseSources, type ResearchProposal } from "./reader-context";
 import { ReaderProjectMemory } from "./memory/ReaderProjectMemory";
+import { showCitation } from "./reader-layout/citation";
 import { ReaderQuote, ReaderSidebarTabs } from "./memory/ReaderSidebarTabs";
 import {
   latestDiscussion,
@@ -351,6 +352,7 @@ export function ResearchReader({
   useEffect(() => {
     if (!jump?.page || !readerRoot.current) return;
     const pageNumber = jump.page;
+    let clearCitation: (() => void) | undefined;
     let tries = 0;
     const timer = setInterval(() => {
       const readyReader = readerRoot.current?.querySelector<HTMLElement>(
@@ -361,6 +363,7 @@ export function ResearchReader({
       );
       if (target) {
         target.scrollIntoView({ block: "start", behavior: "smooth" });
+        if (jump.quote) clearCitation = showCitation(target, jump.quote);
         target.classList.add(...styles.citationTarget.split(/\s+/));
         setTimeout(
           () => target.classList.remove(...styles.citationTarget.split(/\s+/)),
@@ -369,7 +372,10 @@ export function ResearchReader({
         clearInterval(timer);
       } else if (++tries > 35) clearInterval(timer);
     }, 200);
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      clearCitation?.();
+    };
   }, [jump]);
   function captureSelection(mouseDrag = false) {
     if (!readerRoot.current) return;
@@ -1187,7 +1193,7 @@ export function ResearchReader({
             onUndo={() => void quickHighlight.undo()}
             onDismiss={quickHighlight.dismiss}
           />
-          <ReaderQuote quote={jump?.quote} />
+          <ReaderQuote key={jump?.nonce} quote={jump?.quote} />
         </section>
         <aside
           className={styles.readerSidebar}
@@ -1204,6 +1210,9 @@ export function ResearchReader({
             <>
               <div className={styles.aiScroll} ref={assistantScroll}>
                 <ReadingControls
+                  onQuiz={() => setLearningComposer({ task: "quiz", source: { kind: "paper" } })}
+                  needsModel={!!needsPersonalModel}
+                  onReadNotes={() => setTab("notes")}
                   paper={detail?.paper ?? paper}
                   hasCard={
                     run?.mode === "card" ||

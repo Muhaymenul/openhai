@@ -6,7 +6,8 @@ import type {
   ResearchPaper,
   ResearchSelection,
 } from "@/lib/research/types";
-import { ArrowUpRight, BookOpen, FileText } from "lucide-react";
+import { AccountMenu } from "../account/AccountGate";
+import { ArrowUpRight, BookOpen, FileText, ListChecks } from "lucide-react";
 import styles from "../styles";
 import controls from "./sources.module.css";
 import { currentReport, reportAction } from "../qa/paper-report";
@@ -25,6 +26,9 @@ export function ReadingControls({
   answerStyle = "grounded",
   selection,
   onRun,
+  onQuiz,
+  needsModel,
+  onReadNotes,
 }: {
   paper: ResearchPaper;
   papers: ResearchPaper[];
@@ -38,6 +42,9 @@ export function ReadingControls({
   textLength: number;
   answerStyle?: AnswerStyle;
   selection?: ResearchSelection | null;
+  onQuiz(): void;
+  needsModel: boolean;
+  onReadNotes(): void;
   onRun(mode: ResearchMode, prompt?: string): void;
 }) {
   const compact = !empty || !!selection;
@@ -137,6 +144,20 @@ export function ReadingControls({
         role="group"
         aria-label="当前论文分析"
       >
+        {needsModel && (
+          <div className={controls.setup} role="status">
+            <strong>尚未设置个人模型</strong>
+            <p>
+              生成论文卡、方法总结和自测题前，请先配置模型。仍可阅读原文和做笔记。
+            </p>
+            <div>
+              <AccountMenu variant="settings" />
+              <button type="button" onClick={onReadNotes}>
+                先写笔记
+              </button>
+            </div>
+          </div>
+        )}
         <div className={compact ? controls.reportButtons : styles.promptCards}>
           {(["card", "analyze"] as const).map((mode) => {
             const Icon = mode === "card" ? FileText : BookOpen;
@@ -149,8 +170,12 @@ export function ReadingControls({
                 key={mode}
                 type="button"
                 className={compact ? styles.secondaryButton : undefined}
-                disabled={active}
-                title={`《${paper.title}》 · ${scope}`}
+                disabled={active || needsModel}
+                title={
+                  needsModel
+                    ? "请先设置个人模型"
+                    : `《${paper.title}》 · ${scope}`
+                }
                 onClick={() => onRun(mode)}
               >
                 <Icon size={compact ? 14 : 18} />
@@ -165,6 +190,24 @@ export function ReadingControls({
               </button>
             );
           })}
+          <button
+            type="button"
+            className={compact ? styles.secondaryButton : undefined}
+            disabled={active}
+            onClick={onQuiz}
+            title={`从《${paper.title}》选择材料和题数`}
+            aria-haspopup="dialog"
+          >
+            <ListChecks size={compact ? 14 : 18} />
+            {compact ? (
+              "生成自测题"
+            ) : (
+              <span>
+                <strong>生成自测题</strong>
+              </span>
+            )}
+            {!compact && <ArrowUpRight size={14} />}
+          </button>
         </div>
         <small className={controls.scope}>{scope}</small>
         {run && currentReport(run, paper.id, paper.contentRevision) && (

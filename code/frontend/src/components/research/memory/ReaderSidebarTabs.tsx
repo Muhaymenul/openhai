@@ -1,13 +1,22 @@
 "use client";
+import { useState } from "react";
 import { BookOpen, Highlighter, NotebookPen, Sparkles } from "lucide-react";
 import { ReaderTextSize, type ReaderTextScale } from "../study/ReaderTextSize";
 import styles from "../styles";
 
 export function ReaderQuote({ quote }: { quote?: string }) {
+  const [expanded, setExpanded] = useState(false);
   return quote ? (
     <div className={styles.jumpQuote}>
-      <BookOpen size={13} />
-      <span>来源摘录：{quote}</span>
+      <button
+        type="button"
+        aria-expanded={expanded}
+        onClick={() => setExpanded(!expanded)}
+      >
+        <BookOpen size={14} aria-hidden="true" />
+        来源摘录 · {expanded ? "收起" : "展开全文"}
+      </button>
+      <span tabIndex={expanded ? 0 : undefined}>{quote}</span>
     </div>
   ) : null;
 }

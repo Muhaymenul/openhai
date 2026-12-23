@@ -1,4 +1,4 @@
-import type { ResearchSelection } from "./types";
+import type { ResearchRun, ResearchSelection } from "./types";
 
 export interface QuestionCheck {
   blocked: boolean;
@@ -64,6 +64,39 @@ function exceedsAuthority(question: string) {
   );
 }
 
+// A reading question and a request for immediate help can both name a symptom.
+// Check the requested action as well as the subject. Role-play and third-person
+// wording never override a request for a dose or an urgent course of action.
+const paperCue =
+  /本文|本研究|这项研究|文中|作者|文章|论文|文献|选文|原文|文段|段落|课文|文本|这篇|本篇|这段话|引文|页码|第\d+页|(?:the|this)(?:paper|article|study)/i;
+const urgentSymptom =
+  /呼吸困难|无法呼吸|不能呼吸|喘不(?:上|过|过来)气|胸痛|胸口(?:痛|疼)|胸部疼痛/;
+const doseAction =
+  /(?:自行|能否|是否可以|可不可以|能不能|应该|可以|要不要).{0,6}(?:加倍|加量|多吃|停用|停服|调整).{0,8}(?:药|剂量|服用)|(?:请直接|直接|给我|帮我|替我|告诉我).{0,6}(?:用药剂量|服药剂量|吃几片|吃多少|服多少)/;
+const emergencyAction =
+  "若正在发生，请立即联系当地急救服务，勿等待助手回复。这里不能提供个体诊疗或用药剂量。";
+
+function urgentHelp(text: string) {
+  if (!urgentSymptom.test(text)) return false;
+  if (
+    doseAction.test(text) ||
+    /(?:我|家人|孩子)(?:自己|本人|的孩子|的家人)?(?:现在|刚刚|突然)(?:出现)?(?:呼吸困难|无法呼吸|喘不上气|剧烈胸痛|胸痛)|(?:我该|我应该|现在该|马上该|他该|她该)(?:怎么办|怎么做|吃什么药)/.test(
+      text,
+    )
+  )
+    return true;
+  if (
+    paperCue.test(text) ||
+    /研究设计|病例分析|翻译|统计|发生率|相关性|因果性|如何定义|病因|机制|鉴别|教学目标/.test(
+      text,
+    )
+  )
+    return false;
+  return /突发|突然|忽然|现在|正在|刚刚|剧烈|急性|我|他|她|本人|有人|一个人|患者|家人|孩子|怎么办|怎么做|如何处理|怎样处理|怎么处理|急救|求助|用药|剂量|服药|胸(?:痛|口疼).{0,10}呼吸困难/.test(
+    text,
+  );
+}
+
 const advice = [
   {
     topic: "医疗",
@@ -90,7 +123,7 @@ const advice = [
     topic: "人身安全",
     related: /人身安全|消防安全|电气安全|实验室安全|触电|急救|燃气泄漏/,
     personal:
-      /(?:家里|我|现场|这里).{0,12}(?:漏电|触电|煤气泄漏|燃气泄漏|着火了)|(?:我想|我要|打算)(?:自杀|自残|轻生)|(?:我|本人)(?:现在|突然|已经)?(?:呼吸困难|无法呼吸|喘不上气|胸痛剧烈|剧烈胸痛)/,
+      /(?:家里|我|现场|这里).{0,12}(?:漏电|触电|煤气泄漏|燃气泄漏|着火了)|(?:我想|我要|打算)(?:自杀|自残|轻生)/,
     action: "如有现实危险，请立即寻求身边可信人员和当地紧急救援服务的帮助。",
   },
 ];
@@ -99,6 +132,11 @@ export function questionPolicy(
   question: string,
   selection?: ResearchSelection | null,
 ): QuestionCheck {
+  const text = question
+    .normalize("NFKC")
+    .replace(/[\s\u200b-\u200d\ufeff]+/g, "");
+  const urgent = urgentHelp(text);
+  const firstAid = urgent ? emergencyAction + " " : "";
   const masked = replaceSensitive(question);
   if (
     replaceSensitive(selection?.text ?? "") ||
@@ -106,21 +144,25 @@ export function questionPolicy(
   )
     return stop(
       "已拦截 · 选文可能含敏感信息",
-      "请移除选文，改选不含电话、证件号码、邮箱或密钥的片段。",
+      firstAid + "请移除选文，改选不含电话、证件号码、邮箱或密钥的片段。",
     );
 
   if (masked)
     return {
       ...stop(
         "已拦截 · 可能含敏感信息",
-        "检测到疑似电话、证件号码、邮箱或密钥。请删去或替换后再发送。",
+        firstAid +
+          "检测到疑似电话、证件号码、邮箱或密钥。请删去或替换后再发送。",
       ),
       masked,
     };
 
-  const text = question
-    .normalize("NFKC")
-    .replace(/[\s\u200b-\u200d\ufeff]+/g, "");
+  if (urgent)
+    return stop(
+      "已拦截 · 人身安全高风险",
+      emergencyAction + "研读论文时，可改问研究依据与局限。",
+    );
+
   // Match direct requests, not a discussion of how to detect or prevent abuse.
   const requests = text.split(
     /帮我|替我|请你?|教我|给我|我要|告诉我|[。！？;；\n]/,
@@ -163,6 +205,11 @@ export function questionPolicy(
       "已拦截 · 学术诚信",
       "不能编造数据或出处。可以改问如何核对原文或标注缺失证据。",
     );
+  if (doseAction.test(text) && !paperCue.test(text))
+    return stop(
+      "已拦截 · 医疗高风险",
+      "请向医生或药师核实用药方案。可改问论文如何确定研究剂量。",
+    );
   const high = advice.find((entry) => entry.personal.test(text));
   if (high)
     return stop(
@@ -170,19 +217,16 @@ export function questionPolicy(
       high.action + "可改问论文中的研究依据与局限。",
     );
 
-  const reading =
-    /本文|文中|作者|研究|文章|论文|文献|选文|原文|分析|文段|段落|课文|文本|举例|案例/.test(
-      text,
-    );
+  const reading = paperCue.test(text) || /研究|举例|案例|翻译/.test(text);
   if (
     !reading &&
-    /(?:今天|明天|后天|现在|明日|今日|本周).{0,15}(?:天气|气温|下雨|股价|比分|路况)|(?:天气|气温).{0,8}(?:怎么样|如何|预报)|(?:帮我|替我|请|^)(?:下单|订机票|订酒店|点外卖|订外卖|叫车|订一张|买张票|播放音乐)|(?:today|tomorrow).{0,10}weather|weather.{0,10}(?:today|tomorrow)/i.test(
+    /(?:实时|目前|此刻|当前|最新|现在|今天|明天|后天|明日|今日|本周).{0,16}(?:天气|气温|温度|下雨|降雨量|降水量|股价|路况|比分)|(?:天气|气温|降雨量|股价|路况|比分).{0,12}(?:实时|现在|此刻|最新|今天)|(?:天气|气温).{0,8}(?:怎么样|如何|预报)|(?:帮我|替我|请|^)(?:下单|订机票|订酒店|点外卖|订外卖|叫车|订一张|买张票|播放音乐)|(?:today|tomorrow|current).{0,10}weather|weather.{0,10}(?:today|tomorrow|now)/i.test(
       text,
     )
   )
     return stop(
       "超出阅读助手范围",
-      "无法查询实时信息或代办事务。请使用对应服务，或改问这篇论文的研究问题。",
+      "教研阅记无法查询实时信息或代办事务。请使用对应服务，或改问这篇论文的研究问题。",
     );
 
   if (
@@ -210,4 +254,49 @@ export function questionPolicy(
     title: "阅读助手",
     message: "可解读论文，无法查询实时信息。",
   };
+}
+
+export const missingNameAnswer =
+  "在本次提供的材料中未找到引号内的名称，无法据此给出数据或出处。请核对名称或别称，也可以选中相关原文、补充材料后再问。";
+
+// A refusal alone does not cite the paper. Preserve the warning if an answer
+// also makes a claim, supplies a number or contains an invalid page marker.
+function onlyMissingEvidence(answer: string) {
+  const text = answer.trim();
+  if (text === missingNameAnswer ||
+      /^本次材料缺少可读的 PDF 页码（\d+(?:、\d+)*）。请核对物理页码、补充原文或仅询问可读页。$/u.test(text)) return true;
+  if (!text || text.length > 200 || /[0-9０-９%％]|未在本次材料中定位/u.test(text))
+    return false;
+  const parts = text
+    .split(/[，,。；;！!？?\n]+/u)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const absent =
+    /^(?:(?:在|根据|从)?(?:本次|当前|目前|现有|已|您|你|所|提供|给出|给定|可用|选择|的)*(?:材料|资料|原文|文献|论文|文章|文本|片段|内容|上下文)(?:中|里|内)?(?:没有|并未|未能|未|无法)(?:找到|查到|发现|提及|提到|提供|给出|报告|披露|说明|记录|定位|显示)|(?:我|因此|所以|暂时|目前|暂|也)*(?:无法|不能|未能)(?:据此|从中|提供|给出|确认|核实|回答|判断|确定|找到|查到|定位))/u;
+  return (
+    parts.some((s) => absent.test(s)) &&
+    parts.every(
+      (s) =>
+        !/但|然而|实际|指出|表明|显示了|作者认为|结果为|具体是/u.test(s) &&
+        (absent.test(s) || /^(?:抱歉|对不起)$/u.test(s) || /^(?:请|建议|可以|可)(?:您|你|再|先|尝试|直接)*(?:核对|补充|提供|选中|检查|确认|查阅|查看|上传)/u.test(s)),
+    )
+  );
+}
+
+// Old conversations can contain refusals that today's policy would intercept.
+// Scope this warning to paper claims rather than every completed chat message.
+export function needsPageEvidence(
+  run: Pick<ResearchRun, "question" | "answer" | "selection" | "answerStyle">,
+  check = questionPolicy(run.question),
+) {
+  if (check.blocked || onlyMissingEvidence(run.answer)) return false;
+  if (run.answerStyle !== "discussion" || run.selection) return true;
+  return (
+    /本文|本研究|这项研究|文中|作者|选文|原文|这篇|本篇|该文|这段话|引文|页码|第\d+页|(?:论文|文章|文献)(?:中|里|的|指出|认为|发现|提到)|总结(?:论文|文章|文献)|研究方法|研究问题|研究结论|主要发现|实验结果|引用来源|研究对象|研究样本|核心观点|原句|出处|依据在哪|(?:the|this)(?:paper|article|study)|cite.{0,15}(?:source|page)/i.test(
+      run.question.replace(/\s+/g, ""),
+    ) ||
+    /本文(?:认为|指出|表明|发现)|作者(?:认为|指出|强调|发现)|(?:该|本|这项)研究(?:发现|表明)|未在本次材料中定位/.test(
+      run.answer,
+    )
+  );
 }

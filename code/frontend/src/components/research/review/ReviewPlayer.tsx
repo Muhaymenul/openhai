@@ -201,9 +201,15 @@ function QuestionBody({
             ? "回答已暂存于当前浏览器"
             : response
               ? "回答已保存"
-              : "参考答案默认隐藏"}
+              : revealed
+                ? "已显示参考答案"
+                : "参考答案默认隐藏"}
         {!storageAvailable && !busy && (
-          <span>浏览器无法暂存，请先查看答案以保存回答。</span>
+          <span>
+            {revealed
+              ? "浏览器无法暂存，继续时会保存回答。"
+              : "浏览器无法暂存，请先查看答案以保存回答。"}
+          </span>
         )}
       </div>
       {!revealed ? (
@@ -261,7 +267,7 @@ function QuestionBody({
               ) : ratedThisVisit ? (
                 "自评已记录"
               ) : (
-                "这道题掌握了吗？"
+                "请自评后继续，或暂时跳过。跳过不会改变掌握度。"
               )}
             </span>
             <div>
@@ -284,11 +290,13 @@ function QuestionBody({
                 会了
               </button>
               <button
-                className={shared.primaryButton}
-                disabled={busy || !ratedThisVisit}
+                className={
+                  ratedThisVisit ? shared.primaryButton : shared.textButton
+                }
+                disabled={busy}
                 onClick={() => void next()}
               >
-                {nextLabel}
+                {ratedThisVisit ? nextLabel : "暂时跳过"}
                 <ArrowRight size={15} />
               </button>
             </div>
@@ -450,7 +458,7 @@ export function ReviewPlayer({
           <Check size={32} aria-hidden="true" />
           <h3>{counts.total ? "本轮复习已完成" : "暂时没有可练习的题目"}</h3>
           <p>
-            会了 {counts.good} 题 · 还不会 {counts.again} 题 · 未作答{" "}
+            会了 {counts.good} 题 · 还不会 {counts.again} 题 · 未自评{" "}
             {counts.unanswered} 题
           </p>
           <div className={styles.questionActions}>

@@ -281,13 +281,25 @@ async def test_reviewer_uses_all_writer_passages_but_rejects_outside_text():
                 assert {p["text"] for p in body["pages"]} == {q for n, q in excerpts}
                 assert "仅用于理解" in "".join(p["text"] for p in body["pages"])
                 assert "FOREIGN" not in str(body)
-                text = '{"items":[{"index":1,"verdict":"supported","reason":"与两处原文内容相符。"}]}'
+                text = json.dumps({"items": [dict(index=1, verdict="supported", reason="与两处原文内容相符。",
+                                             question="课堂提问与书面反思有什么区别？", links=[1, 0])]})
+                assert [p["id"] for p in body["pages"]] == list(range(1, len(excerpts)+1))
+                assert body["sections"][0]["sentences"] == [
+                    "作者比较课堂提问与书面反思。", "课堂记录用于理解学生反馈。",
+                ]
             return SimpleNamespace(text=text, stop_reason="end_turn", tool_calls=[])
     excerpts = []
     raw = json.dumps(await evidence_card.generate(payload, Writer(), passages=excerpts))
     assert len(excerpts) >= 2
     review = await evidence_card.card_review.review_card(payload, raw, Writer(), passages=excerpts)
     assert review["status"] == "completed"
+    item, = review["items"]
+    assert item["verdict"] == "partial"
+    assert item["question"] == "课堂提问与书面反思有什么区别？"
+    assert item["evidence"] == [
+        {"text": "作者比较课堂提问与书面反思。", "page": excerpts[0][0], "quote": excerpts[0][1]},
+        {"text": "课堂记录用于理解学生反馈。"},
+    ]
     with pytest.raises(ValueError):
         await evidence_card.card_review.review_card(payload, raw, Writer(), passages=[(1, "FOREIGN")])
 

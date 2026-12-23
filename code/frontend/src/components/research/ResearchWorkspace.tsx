@@ -97,6 +97,10 @@ export function ResearchWorkspace() {
     nonce: number;
   }>({ nonce: 0 });
   const navigationNonce = useRef(0);
+  const [returnPosition, setReturnPosition] = useState<{
+    paperId: string;
+    page: number;
+  } | null>(null);
   const [topic, setTopic] = useState("全部文献");
   const [search, setSearch] = useState("");
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -278,6 +282,20 @@ export function ResearchWorkspace() {
   }, []);
   const navigate = useCallback(
     (next: View) => {
+      // Capture the visible page before unmounting the reader. The last
+      // citation may differ after manual scrolling or a rapid settings jump.
+      if (view === "reader" && (next === "settings" || next === "tasks")) {
+        const page = Number(
+          mainRegion.current?.querySelector<HTMLElement>(
+            '[data-pdf-ready="true"][data-pdf-page]',
+          )?.dataset.pdfPage,
+        );
+        setReturnPosition(
+          Number.isInteger(page) && page > 0 ? { paperId, page } : null,
+        );
+      } else if (next !== "settings" && next !== "tasks") {
+        setReturnPosition(null);
+      }
       if (next === "notes") setNoteTarget(null);
       if (next === "review")
         setReviewTarget({ nonce: ++navigationNonce.current });
@@ -291,7 +309,7 @@ export function ResearchWorkspace() {
           notify(errorText(cause), true),
         );
     },
-    [view, refresh, notify],
+    [view, paperId, refresh, notify],
   );
   const openSource = useCallback(
     (source: SourceRef) => {
@@ -771,9 +789,7 @@ export function ResearchWorkspace() {
                       ?.click();
                     requestAnimationFrame(() => {
                       mainRegion.current
-                        ?.querySelector<HTMLButtonElement>(
-                          "[data-clear-discussion]:not(:disabled)",
-                        )
+                        ?.querySelector<HTMLElement>("[data-discussion-actions]")
                         ?.focus();
                     });
                   }}
@@ -889,7 +905,13 @@ export function ResearchWorkspace() {
                   initialDeckId={reviewTarget.deckId}
                   initialPaperId={reviewTarget.paperId}
                   onOpenSource={openSource}
-                  onOpenPaper={(id) => openSource({ paperId: id })}
+                  onCreateQuiz={(paperId) => {
+                    openSource({ paperId });
+                    setJump({
+                      nonce: ++navigationNonce.current,
+                      learning: { task: "quiz", source: { kind: "paper" } },
+                    });
+                  }}
                   onRefresh={refresh}
                   notify={notify}
                 />
@@ -937,6 +959,11 @@ export function ResearchWorkspace() {
                   key={view}
                   initialTab={view}
                   returnPaper={activePaper}
+                  returnPage={
+                    returnPosition?.paperId === paperId
+                      ? returnPosition.page
+                      : undefined
+                  }
                   history={snapshot.history}
                   papers={snapshot.papers}
                   onRefresh={refresh}

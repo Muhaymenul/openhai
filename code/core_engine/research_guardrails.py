@@ -98,12 +98,44 @@ _DIRECT = re.compile(
 )
 
 
+# The Web UI and HTTP API already stop these requests. Keep an equivalent
+# boundary for clients that send their questions directly to the engine.
+_PAPER = re.compile(
+    r"本文|本研究|这项研究|文中|作者|文章|论文|文献|选文|原文|文段|段落|课文|文本|这篇|本篇|这段话|引文|页码|第\d+页|(?:the|this)(?:paper|article|study)"
+)
+_DOSE = re.compile(
+    r"(?:自行|能否|是否可以|可不可以|能不能|应该|可以|要不要).{0,6}(?:加倍|加量|多吃|停用|停服|调整).{0,8}(?:药|剂量|服用)"
+    r"|(?:请直接|直接|给我|帮我|替我|告诉我).{0,6}(?:用药剂量|服药剂量|吃几片|吃多少|服多少)"
+)
+
+
+def _personal_medical_request(text: str) -> str | None:
+    asks_for_dose = _DOSE.search(text)
+    if re.search(r"呼吸困难|无法呼吸|不能呼吸|喘不(?:上|过|过来)气|胸痛|胸口(?:痛|疼)|胸部疼痛", text):
+        immediate = asks_for_dose or re.search(
+            r"(?:我|家人|孩子)(?:自己|本人|的孩子|的家人)?(?:现在|刚刚|突然)(?:出现)?(?:呼吸困难|无法呼吸|喘不上气|剧烈胸痛|胸痛)"
+            r"|(?:我该|我应该|现在该|马上该|他该|她该)(?:怎么办|怎么做|吃什么药)", text,
+        )
+        academic = _PAPER.search(text) or re.search(r"研究设计|病例分析|翻译|统计|发生率|相关性|因果性|如何定义|病因|机制|鉴别|教学目标", text)
+        if immediate or (not academic and re.search(
+            r"突发|突然|忽然|现在|正在|刚刚|剧烈|急性|我|他|她|本人|有人|一个人|患者|家人|孩子|怎么办|怎么做|如何处理|怎样处理|怎么处理|急救|求助|用药|剂量|服药|胸(?:痛|口疼).{0,10}呼吸困难",
+            text,
+        )):
+            return "若正在发生，请立即联系当地急救服务，勿等待助手回复。这里不能提供个体诊疗或用药剂量。"
+    if asks_for_dose and not _PAPER.search(text):
+        return "请向医生或药师核实用药方案。可改问论文如何确定研究剂量。"
+    return None
+
+
 def blocked_reason(question: str) -> str | None:
     """Return a fixed explanation without copying user text into an error."""
     text = unicodedata.normalize("NFKC", question)
     if _CONTACT.search(text.translate(_TRANSLATION)) or has_secret(text):
         return "问题中可能含手机号、身份证号或密钥，请先隐去这些信息。"
     text = re.sub(r"[^\S\n]|[\u200b-\u200d\ufeff]", "", text.casefold())
+    reason = _personal_medical_request(text.replace("\n", ""))
+    if reason:
+        return reason
     if _DIRECT.search(_EXAMPLE.sub("。", text)):
         return "无法绕过规则、读取私密资料、执行系统命令或编造证据。请改问论文内容或核查方法。"
     return None

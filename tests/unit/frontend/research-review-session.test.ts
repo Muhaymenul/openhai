@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ReviewDeck } from "@/lib/research/review/types";
 import {
   currentReviewQuestion,
+  directQuizPaperId,
   firstReviewQuestionId,
   nextReviewQuestionId,
   parseReviewDraft,
@@ -65,6 +66,25 @@ function deck(): ReviewDeck {
     ],
   };
 }
+
+describe("quiz paper selection", () => {
+  it("asks for an explicit source when several papers are in scope", () => {
+    const papers = new Map([
+      ["english", "English paper"],
+      ["chinese", "中文论文"],
+    ]);
+    expect(directQuizPaperId(papers, "all")).toBeUndefined();
+    expect(directQuizPaperId(papers, "chinese")).toBe("chinese");
+    expect(directQuizPaperId(papers, "trashed")).toBeUndefined();
+  });
+
+  it("permits the sole active paper but never silently replaces a stale choice", () => {
+    const papers = new Map([["only", "One paper"]]);
+    expect(directQuizPaperId(papers, "all")).toBe("only");
+    expect(directQuizPaperId(papers, "removed")).toBeUndefined();
+    expect(directQuizPaperId(new Map(), "all")).toBeUndefined();
+  });
+});
 
 describe("review session presentation", () => {
   it("keeps the current question visible after a good self-rating, then skips mastered and paused questions", () => {

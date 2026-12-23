@@ -37,6 +37,10 @@
 
 ## 3　讨论中的页级检索
 
+**指定页问答。** 在单篇、无选区的普通问答中勾选「仅依据原文」，问题以「只看第 2 页」或「仅依据第 2、4 页」等指令开头时，[页码识别](../../code/frontend/src/lib/research/context-scope.ts)可限定最多 5 个明确列出的 PDF 物理页。页码区间、举例或跨文献比较不触发该限制。[任务组装](../../code/frontend/src/lib/research/paperflow-client.ts)只提供指定页，不复用旧会话，也不附带笔记、项目记忆、其他论文或概念。任一指定页越界或未提供可读文字时，直接提示缺页，不调用模型。
+
+**常规页池。** 下表说明一般文献检索和继续阅读的预算。
+
 实现见 [source-pool.ts](../../code/frontend/src/lib/research/discussion/source-pool.ts) 与 [research_context.py](../../code/core_engine/research_context.py)。
 
 | 环节 | 约束 |
@@ -63,9 +67,13 @@ $$
 
 > 页池裁剪限制了模型工具可读范围。浏览器能否在第二页拖选内容，还取决于 PDF 的文字层、坐标与鼠标事件。两项应分别验收。
 
-## 4　短期上下文与项目记忆
+## 4　报告核验、讨论历史与项目记忆
 
-[讨论历史](../../code/core_engine/research_context.py)剔除当前任务和非用户、非助手消息。最近 6 条分享 12,000 字符，每条上限为 3,600 或预算均分值中的较小者。更早部分取开头 2 条和尾部最多 6 条，避免重叠，每条摘录 260 字符，合计上限 2,400。历史记录仍可回看，模型只读裁剪后的视图。
+**论文卡与研究方法。** [报告生成](../../code/frontend/src/lib/research/paper-card.ts)仅使用当前论文版本的可读材料，允许综合多处原文写成完整段落。重复或无法在核定页定位的引文会阻止报告通过。未写完的概括改为展示已定位的摘录。[观点核验](../../code/backend/card_review.py)按段判断引文是否支持概括，未完成时明确提示。[逐句核对](../../code/frontend/src/lib/research/card-sentences.ts)另列「原文匹配」「相关原句」和「需核对」。原文匹配表示可以在该页连续找到句子，相关原句只提供核对线索，仍要人工判断原意和适用范围。
+
+**历史展示。** [历史分组](../../code/frontend/src/components/research/qa/discussion/versions.ts)按当前论文筛选，并区分任务类型、内容版本、问题、选区和来源范围等条件。组内按时间倒序，可展开同题的其他版本。[报告预览](../../code/frontend/src/components/research/qa/paper-report.ts)要求论文与内容版本匹配、任务完成、回答非空，且有第 3 版证据记录和至少一条引文。已完成但不符合这些条件的报告显示「历史记录，需重新核验」。
+
+**会话上下文。** 普通问答复用会话时，[讨论历史](../../code/core_engine/research_context.py)剔除当前任务和非用户、非助手消息。最近 6 条分享 12,000 字符，每条上限为 3,600 或预算均分值中的较小者。更早部分取开头 2 条和尾部最多 6 条，避免重叠，每条摘录 260 字符，合计上限 2,400。历史记录仍可回看，模型只读裁剪后的视图。
 
 [记忆筛选](../../code/frontend/src/lib/research/memory/core.ts)首先判断项目。当前论文只属于一个项目时可自动选用，多项目下由用户指定。只保留项目一致、依赖仍然有效且全部相关论文都在本次来源范围内的记录。问题与选区文本经过 NFKC 和小写处理，取最多 64 个唯一查询词。中文单字不单独进入这一路检索。
 
@@ -89,7 +97,7 @@ $$
 
 [期刊源](../../code/frontend/src/lib/research/discovery/sources.ts)按 7 天或 30 天窗口查询四本教育学期刊，只接受有完整在线发表日期的条目。单个响应最多 2 MiB，摘要保留至多 8,000 个单位。小写 DOI 计算 SHA-256 后取前 24 个十六进制字符生成条目标识。题录仍须保留 DOI 原始访问方式。来源缺摘要时，不生成基于摘要的解读。
 
-[复习调度](../../code/frontend/src/lib/research/review/core.ts)按用户反馈设置下一次提醒。「再来一次」顺延 10 分钟，其他评分顺延 24 小时。该规则没有拟合个体遗忘曲线。
+[逐题复习](../../code/frontend/src/components/research/review/ReviewPlayer.tsx)中，查看参考答案后可自评。[复习调度](../../code/frontend/src/lib/research/review/core.ts)从自评时刻起计算下次提醒，「还不会」为 10 分钟后，「会了」为 24 小时后。「暂时跳过」不提交新评分，保留原有掌握度。该规则没有拟合个体遗忘曲线。
 
 ## 7　验证计划
 

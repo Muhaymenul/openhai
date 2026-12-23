@@ -1,3 +1,4 @@
+import { cardQuoteBody } from "@/lib/research/card-sentences";
 import type {
   ResearchMode,
   ResearchRun,
@@ -46,4 +47,16 @@ export function currentReport(
 export function reportAction(mode: "card" | "analyze", repeat: boolean) {
   if (mode === "card") return repeat ? "重新生成论文卡" : "生成结构化论文卡";
   return repeat ? "重新梳理研究方法" : "梳理研究方法与证据";
+}
+
+// Only the generated report's complete citation lines have this shape.
+// This display projection leaves the saved Markdown, notes and prose intact.
+export function reportDisplayText(run: ResearchRun) {
+  if (!currentReport(run, run.paperId, run.contentRevision)) return run.answer;
+  const citation = /^> ([^\r\n]+) (\[p\.[1-9]\d*\])(?=[ \t]*\r?$)/gm;
+  if (Array.from(run.answer.matchAll(citation)).length !== run.cardEvidence?.quotes)
+    return run.answer;
+  return run.answer.replace(citation, (_, quote: string, page: string) =>
+    "> " + cardQuoteBody(quote) + " " + page,
+  );
 }

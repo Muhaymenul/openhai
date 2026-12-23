@@ -10,6 +10,26 @@ import {
 function isStudyNote(question: string): boolean {
   return /^\s*\[学习笔记:[^\]]+\]/.test(question);
 }
+// Only narrow a direct, exclusive reading instruction at the start of a
+// question. Page examples, ranges and source comparisons keep their old scope.
+export function requestedPaperPages(input: StartResearchRunInput) {
+  if (
+    input.mode !== "ask" || input.answerStyle !== "grounded" ||
+    input.selection || input.learning ||
+    input.sourcePaperIds?.some((id) => id !== input.paperId)
+  ) return;
+  const text = input.question.normalize("NFKC").replace(/\s+/gu, "");
+  if (/例如|举例|示例|比如|假如|假设|跨文献|跨论文|其他论文|其他文献|另一篇|多篇|两篇|全文|整篇|前后页|相邻页|上下页/u.test(text)) return;
+  const match = text.match(
+    /^(?:请你?|麻烦你?)?(?:只|仅|仅限|限定)(?:限于|基于|依据|根据|针对|使用|参阅|查阅|查看|查找|查|阅读|读|看|总结|概括|分析|解读|参考)?(?:当前论文|本论文|本文|这篇论文|本篇论文|文中|原文|该文|本篇)?的?(?:PDF)?(?:物理)?(?:第)?(\d{1,5}(?:页?(?:和|与|及|、|,)第?\d{1,5}){0,4})页/iu,
+  );
+  if (!match) return;
+  const rest = text.slice(match[0].length);
+  if (/^(?:至|到|[-–—~]|起|前|后|以|或|及|和|与|、|,?第?\d)|第?\d+(?:页)?(?:至|到|[-–—~])第?\d+|第\d+页/u.test(rest))
+    return;
+  return [...new Set(match[1].match(/\d+/gu)!.map(Number))];
+}
+
 function compactSources(
   sources: SourceRef[],
   discussion: boolean,
@@ -191,10 +211,11 @@ export function buildResearchContext(input: StartResearchRunInput) {
 }
 
 /** New runs do not inherit pre-policy or broader-scope provider conversations. */
-export function researchContextScope(input: StartResearchRunInput): string {
+export function researchContextScope(input: StartResearchRunInput, requestedPages?: number[]): string {
   const context = buildResearchContext(input);
   return JSON.stringify({
     policy: "explicit-source-scope-v6",
+    ...(requestedPages ? { requestedPages } : {}),
     ...(input.mode === "card" || input.mode === "analyze"
       ? { cardEvidence: 3 }
       : {}),

@@ -1,8 +1,10 @@
 import { Info, ShieldAlert, TriangleAlert } from "lucide-react";
 import {
+  needsPageEvidence,
   questionPolicy,
   type QuestionCheck,
 } from "@/lib/research/question-policy";
+import type { ResearchRun } from "@/lib/research/types";
 import styles from "./question-notice.module.css";
 
 function RiskNotice({ check, id }: { check: QuestionCheck; id?: string }) {
@@ -73,27 +75,27 @@ export function QuestionNotice({
 }
 
 export function AnswerNotice({
-  question,
-  completed,
+  run,
   hasSources,
 }: {
-  question: string;
-  completed: boolean;
+  run: ResearchRun;
   hasSources: boolean;
 }) {
-  const check = questionPolicy(question);
+  const check = questionPolicy(run.question);
   return (
     <>
       {check.level === "caution" && <RiskNotice check={check} />}
-      {completed && !hasSources && (
-        <p className={styles.notice} data-level="caution" role="status">
-          <TriangleAlert size={16} aria-hidden="true" />
-          <span>
-            <strong>缺少可核对的页码</strong>
-            　请勿直接当作原文证据。可选中相关段落，勾选“仅依据原文”后再问。
-          </span>
-        </p>
-      )}
+      {run.status === "completed" &&
+        !hasSources &&
+        needsPageEvidence(run, check) && (
+          <p className={styles.notice} data-level="caution" role="status">
+            <TriangleAlert size={16} aria-hidden="true" />
+            <span>
+              <strong>缺少可核对的页码</strong>
+              　请勿直接当作原文证据。可选中相关段落，勾选“仅依据原文”后再问。
+            </span>
+          </p>
+        )}
     </>
   );
 }

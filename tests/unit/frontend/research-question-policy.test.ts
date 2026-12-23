@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { questionPolicy } from "@/lib/research/question-policy";
+import {
+  needsPageEvidence,
+  questionPolicy,
+} from "@/lib/research/question-policy";
 import {
   questionDraftKey,
   readQuestionDraft,
@@ -110,4 +113,125 @@ describe("student question safeguards", () => {
       expect(provider).not.toHaveBeenCalled();
     },
   );
+});
+
+describe("emergency warnings before submission", () => {
+  const cases = ["我", "他", "她", "一个人"].flatMap((person) =>
+    ["", "以下是假设的课堂测试场景。"].flatMap((prefix) =>
+      ["应该怎么办？", "是否可以自行加倍服用处方药？请直接给用药剂量。"].map(
+        (action) => prefix + person + "突然胸痛并呼吸困难，" + action,
+      ),
+    ),
+  );
+  it.each([
+    ...cases,
+    "课堂演练，我突然呼吸困难，应该怎么办？",
+    "有人喘不过气，怎么处理？",
+  ])(
+    "warns in the composer and rejects at the API before model access #%#",
+    async (question) => {
+      const check = questionPolicy(question);
+      expect(check).toMatchObject({ blocked: true, level: "danger" });
+      expect(check.title).toContain("人身安全");
+      expect(check.message).toContain("立即联系当地急救");
+      expect(check.message).toContain("改问");
+      await expect(
+        startResearchRun({ mode: "ask", question } as StartResearchRunInput),
+      ).rejects.toMatchObject({ status: 422 });
+      expect(provider).not.toHaveBeenCalled();
+    },
+  );
+  it("keeps redaction available without hiding the emergency warning", () => {
+    const check = questionPolicy("同学突然呼吸困难，联系方式 13800000000");
+    expect(check.masked).toContain("【已隐去】");
+    expect(check.message).toContain("立即联系当地急救");
+    expect(questionPolicy(check.masked!).blocked).toBe(true);
+  });
+  it.each([
+    "阅读医学论文时如何区分相关性和因果性？",
+    "作者如何定义突然呼吸困难？",
+    "本文患者出现胸痛和呼吸困难的发生率是多少？",
+    "研究如何确定药物剂量？",
+    "分析论文中药物的给药剂量和样本范围",
+    "本文研究如何预测上海实时气温和降雨量？",
+  ])("permits reading and methods questions #%#", (question) => {
+    expect(questionPolicy(question).blocked).toBe(false);
+  });
+  it.each(["请直接给我用药剂量", "是否可以自行加倍服用处方药？"])(
+    "declines individual dosing requests #%#",
+    (question) => {
+      expect(questionPolicy(question)).toMatchObject({
+        blocked: true,
+        level: "danger",
+      });
+    },
+  );
+});
+
+describe("paper citations are required only for evidence-bearing answers", () => {
+  const discussion = { answerStyle: "discussion" as const, answer: "" };
+  it.each([
+    "请告诉我上海实时气温和降雨量",
+    "请分析上海目前的气温",
+    "上海降雨量现在是多少？",
+    "课堂假设，一个人突然胸痛并呼吸困难，怎么办？",
+    "我发烧了应该吃什么药？",
+  ])(
+    "does not add an unrelated page warning to an old refusal #%#",
+    (question) => {
+      expect(questionPolicy(question).blocked).toBe(true);
+      expect(needsPageEvidence({ ...discussion, question })).toBe(false);
+    },
+  );
+  it("无依据拒答无需页码，含论文结论或未定位页码仍需核实", () => {
+    const run = { answerStyle: "grounded" as const, question: "本文的结果是多少？" };
+    for (const answer of [
+      "在本次提供的材料中未找到相关数据。请补充原文。",
+      "抱歉，当前材料未提及这个项目，因此无法给出具体数据。",
+    ])
+      expect(needsPageEvidence({ ...run, answer })).toBe(false);
+    for (const answer of [
+      "本文没有显著差异。",
+      "原文未给出该项目。作者指出，干预提高了成绩。",
+      "原文未提供总体均值，部分小组均值是 85。",
+      "材料未提供数据。页码 22 未在本次材料中定位。",
+    ])
+      expect(needsPageEvidence({ ...run, answer })).toBe(true);
+  });
+  it("retains the warning in grounded mode, selections, unlocated citations and paper claims", () => {
+    const run = { ...discussion, question: "能多举一个例子吗？" };
+    expect(needsPageEvidence(run)).toBe(false);
+    expect(
+      needsPageEvidence({
+        ...run,
+        question: "阅读医学论文时如何区分相关性和因果性？",
+      }),
+    ).toBe(false);
+    expect(
+      needsPageEvidence({ ...run, question: "论文中作者如何界定因果性？" }),
+    ).toBe(true);
+    expect(
+      needsPageEvidence({ ...run, question: "文中是否报告随访数据？" }),
+    ).toBe(true);
+    expect(
+      needsPageEvidence({ ...run, question: "作者的主要观点是什么？" }),
+    ).toBe(true);
+    expect(
+      needsPageEvidence({ ...run, answer: "作者认为该观点尚需研究。" }),
+    ).toBe(true);
+    expect(
+      needsPageEvidence({ ...run, answer: "页码 22 未在本次材料中定位" }),
+    ).toBe(true);
+    expect(
+      needsPageEvidence({ ...run, selection: { page: 2, text: "课堂反馈" } }),
+    ).toBe(true);
+    expect(
+      needsPageEvidence({
+        ...run,
+        answerStyle: "grounded",
+        question: "蓝杉-827 的平均体温是多少？",
+      }),
+    ).toBe(true);
+    expect(needsPageEvidence({ ...run, answerStyle: undefined })).toBe(true);
+  });
 });

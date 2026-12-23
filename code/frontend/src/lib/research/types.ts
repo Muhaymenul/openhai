@@ -139,7 +139,15 @@ export interface ResearchGraph {
 }
 export type CardVerdict =
   "supported" | "partial" | "contradicted" | "insufficient";
+export interface CardSentenceEvidence {
+  text: string;
+  status: "exact" | "related" | "check";
+  reason: string;
+  source?: SourceRef;
+  corrections?: { before: string; after: string; source: SourceRef }[];
+}
 export interface CardReviewItem {
+  sentences?: CardSentenceEvidence[];
   index: number;
   originalPage?: number;
   page: number;
@@ -148,7 +156,10 @@ export interface CardReviewItem {
   verdict: CardVerdict;
   reason: string;
 }
+export type LocalCardPassage = Pick<CardReviewItem, "index" | "heading" | "claim" | "page" | "sentences">;
 export interface CardReview {
+  /** A local text match never grants the model's semantic verdict. */
+  local?: LocalCardPassage[];
   status: "completed" | "unavailable";
   items: CardReviewItem[];
 }
@@ -165,6 +176,7 @@ export interface ResearchRun {
     version?: 3;
     title: string;
     quotes: number;
+    questions?: { question: string; source: SourceRef }[];
     review?: CardReview;
   };
   memoryContext?: {

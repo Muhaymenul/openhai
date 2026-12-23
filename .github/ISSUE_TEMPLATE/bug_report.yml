@@ -2,6 +2,11 @@ name: 问题反馈
 description: 报告安装、阅读、批注、笔记或图谱问题
 title: "[问题] "
 body:
+  - type: markdown
+    attributes:
+      value: |
+        此处内容公开。涉及账户越权、凭据或私人资料泄露时，请按[安全说明](https://github.com/Muhaymenul/openhai/blob/main/SECURITY.md)私下联系维护者。
+        普通问题请用合成材料复现，写明版本、部署模式和相关用例编号。
   - type: input
     id: environment
     attributes:
@@ -25,4 +30,4 @@ body:
     id: logs
     attributes:
       label: 截图或日志
-      description: 提交前移除令牌和私人论文内容
+      description: 请移除账号、网址、密钥、会话标记、私人正文及本机路径

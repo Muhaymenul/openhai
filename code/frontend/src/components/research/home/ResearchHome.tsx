@@ -6,7 +6,7 @@ import type {
   ResearchPaper,
 } from "@/lib/research/types";
 import { ArrowRight, Plus, Search, Settings } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import dynamic from "next/dynamic";
 import { AccountMenu } from "../account/AccountGate";
@@ -26,6 +26,19 @@ const destinations = [
   { id: "graph", label: "知识图谱" },
   { id: "synthesis", label: "跨文献研究" },
 ] as const;
+
+const compactKey = "openhai.compactHome";
+function readCompact() {
+  try {
+    return localStorage.getItem(compactKey) === "1";
+  } catch {
+    return false;
+  }
+}
+function listenCompact(refresh: () => void) {
+  window.addEventListener("storage", refresh);
+  return () => window.removeEventListener("storage", refresh);
+}
 
 export function ResearchHome({
   importedId,
@@ -56,6 +69,21 @@ export function ResearchHome({
     : recent
       ? "继续阅读"
       : "开始阅读";
+  const savedCompact = useSyncExternalStore(
+    listenCompact,
+    readCompact,
+    () => false,
+  );
+  const [choice, setChoice] = useState<boolean | null>(null);
+  const compact = choice ?? savedCompact;
+  function toggleGallery() {
+    setChoice(!compact);
+    try {
+      localStorage.setItem(compactKey, compact ? "0" : "1");
+    } catch {
+      // Keep the change for this view.
+    }
+  }
   const [searchOpen, setSearchOpen] = useState(false);
   const [discoveryOpen, setDiscoveryOpen] = useState(false);
   useEffect(() => {
@@ -75,7 +103,7 @@ export function ResearchHome({
   }, []);
   return (
     <>
-      <div className={styles.home} data-research-home>
+      <div className={styles.home} data-research-home data-compact={compact}>
         <header className={styles.header}>
           <div className={styles.brand} aria-label="教研阅记">
             <Image
@@ -115,7 +143,9 @@ export function ResearchHome({
           </div>
         </header>
         <main className={styles.hero} aria-labelledby="research-home-title">
-          <FloatingGallery suspended={searchOpen || discoveryOpen} />
+          {!compact && (
+            <FloatingGallery suspended={searchOpen || discoveryOpen} />
+          )}
           <div className={styles.content}>
             <div>
               <h1 id="research-home-title" className={styles.title}>
@@ -123,8 +153,21 @@ export function ResearchHome({
                 <span>通向发现。</span>
               </h1>
               <p className={styles.guide}>
-                打开论文，向阅读助手提问，点引用核对原文。
+                {compact && first
+                  ? first.title +
+                    (first.lastReadPage > 0
+                      ? " · 第 " + first.lastReadPage + " 页"
+                      : "")
+                  : "打开论文，向阅读助手提问，点引用核对原文。"}
               </p>
+              <button
+                type="button"
+                className={styles.compact}
+                onClick={toggleGallery}
+                aria-expanded={!compact}
+              >
+                {compact ? "展开首页画廊" : "收起画廊，使用紧凑首页"}
+              </button>
             </div>
             {first ? (
               <button

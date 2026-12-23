@@ -58,6 +58,48 @@
   text-overflow: ellipsis;
 }
 
+.paperChoices {
+  padding: 4px 20px 12px;
+}
+
+.paperChoices button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 12px;
+  padding: 14px 6px;
+  background: transparent;
+  border: none;
+  color: #283830;
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.paperChoices button + button {
+  border-top: 1px solid #dce1e5;
+}
+
+.paperChoices button:hover,
+.paperChoices button:focus-visible {
+  background: #f1f5f1;
+}
+
+.paperChoices svg {
+  flex-shrink: 0;
+}
+
+.paperChoices small {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  color: #52625b;
+}
+
 .collectionCount {
   margin-left: auto;
   color: #727d87;
@@ -263,6 +305,8 @@
 }
 
 .responseStatus {
+  color: #586871;
+  font-size: 14px;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -323,8 +367,8 @@
   margin-top: 22px;
   padding-top: 20px;
   border-top: 1px solid #e6e9eb;
-  color: #6f7e89;
-  font-size: 13px;
+  color: #52616c;
+  font-size: 14px;
 }
 
 .ratingBar > div {

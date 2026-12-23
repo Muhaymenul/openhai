@@ -10,6 +10,7 @@ import { QuizCountField } from "./QuizCountField";
 import type { ResearchPaper, ResearchSelection } from "@/lib/research/types";
 import { useState } from "react";
 import type { PaperDetail } from "../api";
+import { AccountMenu, useAccountUser } from "../account/AccountGate";
 import { Modal } from "../ResearchUi";
 import styles from "../styles";
 import local from "./learning.module.css";
@@ -29,6 +30,8 @@ export function LearningComposer({
   onClose(): void;
   onGenerate(request: LearningRequest): Promise<boolean>;
 }) {
+  const user = useAccountUser();
+  const needsModel = !!user && !user.legacy && !user.configured;
   const [source, setSource] = useState<LearningSource>(initial.source);
   const [countText, setCountText] = useState(
     String(initialQuizCount(initial.count)),
@@ -60,7 +63,7 @@ export function LearningComposer({
     else setSource({ kind: "paper" });
   }
   async function generate() {
-    if (busy || invalidCount || !valid) return;
+    if (needsModel || busy || invalidCount || !valid) return;
     setBusy(true);
     try {
       if (
@@ -179,6 +182,12 @@ export function LearningComposer({
             disabled={busy}
           />
         )}
+        {needsModel && (
+          <div role="status">
+            <p>请先配置个人模型。设置完成后，可在这里继续生成。</p>
+            <AccountMenu variant="settings" />
+          </div>
+        )}
         <p className={local.hint}>
           {initial.task === "notes"
             ? "生成后先编辑、核对来源，再保存笔记。"
@@ -195,7 +204,7 @@ export function LearningComposer({
         </button>
         <button
           className={styles.primaryButton}
-          disabled={busy || !valid || invalidCount}
+          disabled={needsModel || busy || !valid || invalidCount}
           onClick={() => void generate()}
         >
           {busy

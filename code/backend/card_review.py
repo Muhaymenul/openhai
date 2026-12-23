@@ -50,7 +50,15 @@ PARAGRAPH_REVIEW = (
     "insufficient（材料不足）或 contradicted（与原文冲突、错引他文或颠倒归属）。"
     "只返回 JSON，reason 用一行简短中文解释判断，建议不超过 45 个汉字。"
     "直接说明原文能支持或缺少什么，不要复制算式、尖括号、方括号、链接、引号或页码。"
-    '示例 {"items":[{"index":1,"verdict":"supported","reason":"概括和原文的论证方向相符。"}]}'
+    "sentences 是按原顺序拆分的概括。逐句核对，在 links 数组中为每句填一个最能支持它的 pages 中的 id，"
+    "不是页码。若依据不足或只有主题相似填 0，整段不能判为 supported。"
+    "直接引语逐字核对，凡改动原句实义的部分需指出。"
+    "只输出一个 JSON 对象。顶层唯一键必须是 items 数组，每个元素必须有 index、verdict、reason、links。"
+    "index 必须是段落的整数序号。即使完全支持也须有非空中文 reason。"
+    "仅在 task 为论文卡时，每项另加 question。仅由该项 quote 出一道与具体概念有关的中文短问答题。"
+    "题目不得引用引文序号、选项、脚注、页码。不要复述输入章节、原文或任务。"
+    '输出结构 {"items":[{"index":1,"verdict":"partial","reason":"原文仅支持第一句，第二句缺少证据。",'
+    '"links":[2,0],"question":"此处填写可独立理解的题干？"}]}'
 )
 
 
@@ -271,8 +279,46 @@ def _qualifier_warning(summary: str, quote: str) -> str | None:
     return None
 
 
-def _read_review(raw: str, *, narrative: bool) -> _Review:
+def _sentences(text: str) -> list[str]:
+    """Keep original spans so the web verifier can check both text and order."""
+    rows: list[str] = []
+    start = 0
+    for match in re.finditer(r"""[。！？!?]+[”’」』"')）】]*|\.[”’"')]*(?=\s|$)""", text):
+        part = text[start:match.end()]
+        if part.count("“") != part.count("”") or part.count('"') % 2:
+            continue
+        rows.append(part.strip())
+        start = match.end()
+    if text[start:].strip():
+        rows.append(text[start:].strip())
+    return rows
+
+
+def _read_review(raw: str, *, narrative: bool, hints: dict[int, tuple[Any, Any]] | None = None) -> _Review:
     data = _read_json(raw, 8_192)
+    # Extra pointers can never grant a verdict or supply evidence text.
+    # Keep the original strict review parser, including its legacy protocol.
+    if narrative:
+        # Accept only a single unambiguous array. Do not infer missing indices,
+        # convert decisions or borrow any fields from the original draft.
+        if isinstance(data, list):
+            data = {"items": data}
+        elif isinstance(data, dict) and len(data) == 1:
+            key = next(iter(data))
+            if key in {"sections", "reviews", "results", "decisions", "核验结果"}:
+                data = {"items": data[key]}
+        if isinstance(data, dict) and isinstance(data.get("items"), list):
+            for item in data["items"]:
+                if not isinstance(item, dict):
+                    continue
+                for alias, name in (("序号", "index"), ("判定", "verdict"), ("理由", "reason"),
+                                    ("explanation", "reason"), ("依据编号", "links"), ("自测题", "question")):
+                    if alias in item and name not in item:
+                        item[name] = item.pop(alias)
+                if type(item.get("index")) is int:
+                    links, question = item.pop("links", None), item.pop("question", None)
+                    if hints is not None:
+                        hints[item["index"]] = (links, question)
     try:
         return _Review.model_validate(data)
     except ValidationError as exc:
@@ -284,7 +330,7 @@ def _read_review(raw: str, *, narrative: bool) -> _Review:
         for error in errors:
             loc = error["loc"]
             if (len(loc) != 3 or loc[0] != "items" or type(loc[1]) is not int or loc[2] != "reason"
-                    or error["type"] not in {"value_error", "string_too_long", "string_too_short"}):
+                    or error["type"] not in {"value_error", "string_too_long", "string_too_short", "missing", "string_type"}):
                 raise
             item = data["items"][loc[1]]
             if item.get("verdict") == "supported":
@@ -307,7 +353,21 @@ async def review_card(run: dict[str, Any], raw: str, provider: LLMProvider,
             raise ValueError("Review context is not from this document")
         evidence["pages"] = [{"page": n, "text": q} for n, q in passages]
     system = PARAGRAPH_REVIEW if narrative else REVIEW_SYSTEM
-    message = json.dumps(evidence, ensure_ascii=False, separators=(",", ":"))
+    prompt = evidence
+    if narrative and passages:
+        # Use one id per writer excerpt so same-page claims can be distinguished.
+        prompt = dict(evidence, task="论文卡" if run["mode"] == "card" else "研究方法，不出题",
+                      pages=[dict(p, id=i) for i, p in enumerate(evidence["pages"], 1)],
+                      sections=[dict(s) for s in evidence["sections"]])
+        for section in prompt["sections"]:
+            section["sentences"] = _sentences(section.pop("summary"))
+        # Repeat the small output contract after the long paper excerpts.
+        prompt["output"] = {
+            "items": "每段一项，按顺序填写，禁止遗漏或重复。",
+            "required": ["index", "verdict", "reason", "links"] + (["question"] if run["mode"] == "card" else []),
+            "link_counts": [len(s["sentences"]) for s in prompt["sections"]],
+        }
+    message = json.dumps(prompt, ensure_ascii=False, separators=(",", ":"))
     message.encode("utf8")  # Reject unpaired surrogates in model output.
     async with asyncio.timeout(100 if narrative else REVIEW_TIMEOUT):
         reply = await provider.chat(
@@ -317,13 +377,28 @@ async def review_card(run: dict[str, Any], raw: str, provider: LLMProvider,
         )
     if reply.tool_calls or reply.stop_reason != "end_turn":
         raise ValueError("Review did not finish normally")
-    parsed = _read_review(reply.text, narrative=bool(narrative))
+    hints: dict[int, tuple[Any, Any]] = {}
+    parsed = _read_review(reply.text, narrative=bool(narrative), hints=hints)
     items = sorted(parsed.items, key=lambda item: item.index)
     if [item.index for item in items] != list(range(1, len(evidence["sections"]) + 1)):
         raise ValueError("Review did not cover each claim exactly once")
     results = [item.model_dump() for item in items]
     if narrative:
         for section, item in zip(evidence["sections"], results, strict=True):
+            links, question = hints.get(item["index"], (None, None))
+            if passages and item["verdict"] != "contradicted":
+                parts = prompt["sections"][item["index"] - 1]["sentences"]
+                if (isinstance(links, list) and len(links) == len(parts) <= 32
+                        and all(type(n) is int and 0 <= n <= len(passages) for n in links)):
+                    item["evidence"] = [
+                        dict(text=sentence, page=passages[n-1][0], quote=passages[n-1][1]) if n else dict(text=sentence)
+                        for sentence, n in zip(parts, links, strict=True)
+                    ]
+                    if 0 in links and item["verdict"] == "supported":
+                        item.update(verdict="partial", reason="部分句子缺少直接依据，请逐句对照原文。")
+                if (run["mode"] == "card" and isinstance(question, str) and 6 <= len(question.strip()) <= 100
+                        and not re.search(r"[<>\[\]\r\n]|://", question)):
+                    item["question"] = question.strip()
             if item["verdict"] == "supported":
                 warning = _qualifier_warning(section["summary"], section["quote"])
                 if warning:

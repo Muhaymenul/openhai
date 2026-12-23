@@ -276,6 +276,43 @@ describe("persistent, source-linked review workflow", () => {
     expect(filtered.value.decks.map((value) => value.id)).toEqual([deck.id]);
   });
 
+  it("allows a revealed question and the last question to be skipped without a rating", async () => {
+    let { deck } = await newDeck();
+    const [first, last] = deck.questions;
+    for (const [question, next] of [[first, last.id], [last, null]] as const) {
+      const revealed = await request<{ deck: ReviewDeck }>(
+        ["review", deck.id, "response"],
+        "PATCH",
+        {
+          questionId: question.id,
+          version: deck.version,
+          response: "Saved without a rating",
+        },
+      );
+      expect(revealed.status).toBe(200);
+      const advanced = await request<{ deck: ReviewDeck }>(
+        ["review", deck.id, "session"],
+        "PATCH",
+        {
+          version: revealed.value.deck.version,
+          currentQuestionId: next,
+          onlyMissed: false,
+        },
+      );
+      expect(advanced.status).toBe(200);
+      deck = advanced.value.deck;
+      expect(deck.session.currentQuestionId).toBe(next);
+    }
+    const saved = await getReviewDeck(deck.id);
+    expect(saved.session.currentQuestionId).toBeNull();
+    for (const q of saved.questions) {
+      expect(q.response).toBe("Saved without a rating");
+      expect(q.rating).toBeUndefined();
+      expect(q.attemptCount).toBe(0);
+      expect(q.attempts).toHaveLength(0);
+    }
+  });
+
   it("persists response drafts, self-evaluation and the exact next question without model grading", async () => {
     let { deck } = await newDeck();
     const first = deck.questions[0].id;

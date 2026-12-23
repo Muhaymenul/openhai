@@ -41,11 +41,11 @@ sudo python3 -B deploy/trial.py public
 | 修改管理员密码并撤销原登录 | `sudo python3 -B deploy/trial.py admin-password` |
 | 停止并保留数据 | `sudo python3 -B deploy/trial.py stop` |
 
-Windows 预览忘记管理员密码时，先启动预览，再在 G 盘项目目录打开终端执行 `python -B deploy/trial.py admin-password`。本机证书有效期 30 天。需更新时在 `%LOCALAPPDATA%\OpenHaiTrial` 下执行 `python -B deploy/setup.py renew` 后停止并重新启动预览。服务器证书更新时在部署根目录执行 `sudo python3 -B deploy/setup.py renew --cert 证书链路径 --key 私钥路径`，再执行 `sudo docker compose -p openhai-trial restart gateway`。
+Windows 预览忘记管理员密码时，先启动预览，再在项目根目录打开终端执行 `python -B deploy/trial.py admin-password`。本机证书有效期 30 天。需更新时在 `%LOCALAPPDATA%\OpenHaiTrial` 下执行 `python -B deploy/setup.py renew` 后停止并重新启动预览。服务器证书更新时在部署根目录执行 `sudo python3 -B deploy/setup.py renew --cert 证书链路径 --key 私钥路径`，再执行 `sudo docker compose -p openhai-trial restart gateway`。
 
 ## 跨地区访问与网络检查
 
-按上方「放到服务器上」的步骤部署即可，无需另装加速客户端。首次启动使用本包内的镜像，保留整个 images 目录。管理员向同学发送正式域名的 HTTPS 链接，例如 `https://read.example.org/workspace`，请替换成自己的域名。
+按上方「放到服务器上」的步骤部署即可，无需另装加速客户端。使用离线包时，首次启动会导入随包镜像，请保留整个 `images` 目录。管理员向同学发送正式域名的 HTTPS 链接，例如 `https://read.example.org/workspace`，请替换成自己的域名。
 
 - 登录页按屏幕大小加载画作，保留原图预览。网关优先使用 HTTP/2，兼容 HTTP/1.1。压缩仅应用于构建静态资源，封面、字体和阅读器图标允许浏览器私有缓存一天。请勿在外部代理上整站缓存工作区或 API。
 - 同一标签页重开已完整读取的 PDF 时会先检查权限和版本。长文献可分段读取。高亮提示“保存结果待确认”时，使用「重试保存」核对，避免再次划线。解读连接恢复时会继续同步原任务，无需重复提问。
@@ -53,6 +53,8 @@ Windows 预览忘记管理员密码时，先启动预览，再在 G 盘项目目
 - 先请两位同学分别用校园网和手机网络验证注册、登录、PDF 第二页批注及解读。请使用获准上传到境外服务器的示例，模型服务能否访问需另行实测。
 
 ## 发布前复查阅读助手
+
+按[回归用例](../../tests/openhai_agent_demo_user_test/web-regression.md)测试无模型时的阅读与笔记、指定单篇原文页码、选文出题和引用回跳，再按[评分表](../../tests/openhai_agent_demo_user_test/student-scorecard.md)记录实测结果。运维人员另按[安全说明](../../SECURITY.md)检查入口、账户隔离与备份。
 
 下面的检查对应学生测试表的交互和智能体题目。用临时普通账户和公开样例测试，避免填写真实身份信息。推荐意愿、理解难度和信任程度需要学生实际反馈。
 

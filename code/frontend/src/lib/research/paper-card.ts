@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { flagMismatch, readCardReview } from "./card-review";
+import { cardQuestions, cardQuoteBody, sentenceReview } from "./card-sentences";
+import { flagMismatch, readCardReview, type ReviewHints } from "./card-review";
 import { matchesPdfQuote } from "./pdf-quote";
 import { ResearchError, paperById, paperPages } from "./store";
 import type {
@@ -161,7 +162,7 @@ function hasCompleteEnding(summary: string) {
 
 // Normalise PDF layout only for display, never before matching the original.
 function excerptText(text: string) {
-  return text
+  return cardQuoteBody(text)
     .replace(/\s+/gu, " ")
     .replace(
       /([\p{Script=Han}，。！？；：、“”‘’《》（）]) (?=[\p{Script=Han}，。！？；：、“”‘’《》（）])/gu,
@@ -301,7 +302,9 @@ export async function verifiedPaperCard(
   const comparisons = narrative
     ? sections.map((section) => ({ ...section, quote: context }))
     : sections;
-  const review = readCardReview(sourceOnly ? undefined : rawReview, comparisons);
+  const hints = new Map<number, ReviewHints>();
+  const review = readCardReview(sourceOnly ? undefined : rawReview, comparisons, hints);
+  const trace = sentenceReview(run, pages);
   const reportTitle = analyze ? "研究方法与证据" : "结构化论文卡";
   const subtitle = sourceOnly
     ? " · " + reportTitle + "（原文摘录版）"
@@ -383,9 +386,20 @@ export async function verifiedPaperCard(
       blocks.push(`> ${plain(text)} [p.${page}]`);
       continue;
     }
+    // Never copy the reviewer's raw answer or a suppressed draft into history.
+    const visible = showParagraph || item?.verdict === "supported";
+    let traceItem: import("./types").LocalCardPassage | undefined = item;
+    if (visible && narrative && review.status === "unavailable") {
+      const local = { index: index + 1, heading, claim: summary, page };
+      (review.local ??= []).push(local);
+      traceItem = local;
+    }
+    const prose = visible && narrative
+      ? trace(summary, page, quote, traceItem, hints.get(index + 1))
+      : summary;
     const body =
       showParagraph || item?.verdict === "supported"
-        ? `## ${plain(heading)}${item?.verdict === "supported" ? "" : "（待复核）"}\n\n${plain(summary)}`
+        ? `## ${plain(heading)}${item?.verdict === "supported" ? "" : "（待复核）"}\n\n${plain(prose)}`
         : `## 原文摘录 ${index + 1}${item ? "（观点待复核）" : ""}`;
     blocks.push(`${body}\n\n> ${plain(excerptText(quote))} [p.${page}]`);
   }
@@ -407,19 +421,21 @@ export async function verifiedPaperCard(
     lastHeading = category;
     blocks.push("> " + plain(text) + " [p." + page + "]");
   }
-  if (!analyze) {
-    // Refer to the verified quotations in display order, including supplements.
-    // A character limit could cut through a quoted claim or a qualifier.
-    const middle = Math.floor(passages.length / 2) + 1;
+  const questions = analyze ? undefined : cardQuestions(run,
+    passages.map(({page, quote}, i) => ({
+      page: review.items[i]?.page ?? page,
+      quote,
+      question: review.items[i]?.verdict === "supported" ? hints.get(i + 1)?.question : undefined,
+    })),
+  );
+  if (questions) {
     blocks.push(
       "## 我的思考",
       "读完原文后，你认为哪一处论证还需要补充证据？",
       "## 三个自测问题",
-      [
-        "1. 第 1 处引文讨论的核心问题是什么？",
-        `2. 请用自己的话复述第 ${middle} 处引文。哪些条件或限定不能省略？`,
-        `3. 对照第 1 处和第 ${passages.length} 处引文，哪些判断有原文支持，哪些还需要更多证据？`,
-      ].join("\n"),
+      questions.map(({question, source}, i) =>
+        `${i + 1}. ${plain(question)} [p.${source.page}]`
+      ).join("\n"),
     );
   }
   return {
@@ -429,6 +445,7 @@ export async function verifiedPaperCard(
       version: 3,
       title: paper.title,
       quotes: quotes.size,
+      ...(questions ? { questions } : {}),
       review,
     },
     agents: [

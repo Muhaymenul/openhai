@@ -369,3 +369,33 @@
 .hero [data-home-gallery] {
   min-height: 0;
 }
+
+.content > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.home .compact {
+  padding: 6px 0;
+  color: #345843;
+  background: none;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.home[data-compact="true"] {
+  overflow-y: auto;
+}
+.home[data-compact="true"] .hero {
+  flex: none;
+}
+.home[data-compact="true"] .content {
+  flex: none;
+  padding-block: clamp(20px, 5vh, 52px);
+}
+.home[data-compact="true"] .title {
+  font-size: clamp(24px, 3vw, 34px);
+}
+.home[data-compact="true"] .guide {
+  max-width: 64ch;
+  color: #303f36;
+}

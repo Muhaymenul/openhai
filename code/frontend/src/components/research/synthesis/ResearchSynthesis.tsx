@@ -300,9 +300,9 @@ export function ResearchSynthesis({
           </details>
           {!result && !busy && (
             <div className={styles.examples}>
-              试试
+              立即检索示例
               {["课堂反馈", "形成性评价", "自我调节学习"].map((value) => (
-                <button key={value} onClick={() => void search(value)}>
+                <button key={value} type="button" aria-label={`立即检索示例“${value}”`} onClick={() => void search(value)}>
                   {value}
                 </button>
               ))}

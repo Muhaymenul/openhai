@@ -23,7 +23,7 @@ import { ExplanationActions } from "../learning/ExplanationActions";
 import { parseReviewMarkdown } from "../learning/review-actions";
 import { studyLabel } from "../study/frameworks";
 import { StudyMarkdown } from "../study/StudyMarkdown";
-import { ArchivedReport, CardReviewPanel } from "./CardReviewPanel";
+import { ArchivedReport, CardReviewPanel, ReportBody } from "./CardReviewPanel";
 import { currentReport, isPaperReport, reportAction } from "./paper-report";
 import { ReaderRunOverview } from "../study/ReaderRunOverview";
 import { useRef, useState } from "react";
@@ -143,11 +143,7 @@ export function ReaderAnswer({
             </span>
           </div>
           {run.mode === "ask" && !run.learning && (
-            <AnswerNotice
-              question={run.question}
-              completed={run.status === "completed"}
-              hasSources={!!sources.length}
-            />
+            <AnswerNotice run={run} hasSources={!!sources.length} />
           )}
           {run.contentRevision === currentRevision &&
             run.paperId === paper.id && (
@@ -200,7 +196,8 @@ export function ReaderAnswer({
                 ? "正在依据所选材料准备题目…"
                 : run.status === "completed"
                   ? run.quizEvidence?.length
-                    ? (run.agents?.[2]?.output ?? "题目已就绪。查看答案时可对照所选材料的摘录。")
+                    ? (run.agents?.[2]?.output ??
+                      "题目已就绪。查看答案时可对照所选材料的摘录。")
                     : "这次出题缺少逐题依据，请重新生成。"
                   : "本次出题未完成，可重新生成。"}
             </p>
@@ -223,7 +220,11 @@ export function ReaderAnswer({
                 );
               }}
             >
-              <StudyMarkdown content={run.answer} highlightCode={!active} />
+              {report ? (
+                <ReportBody run={run} onOpenSource={onOpenSource} />
+              ) : (
+                <StudyMarkdown content={run.answer} highlightCode={!active} />
+              )}
             </div>
           ) : (
             !run.error && (

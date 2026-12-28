@@ -2,7 +2,8 @@
 
 Slidev 幻灯片（课程第 15–16 周答辩材料：幻灯片、演示路线、答辩问题）。
 
-- 线上地址：<https://muhaymenul.github.io/openhai/slides/>（由 GitHub Actions 部署）
+- 线上地址：<https://muhaymenul.github.io/openhai/slides/>（由 GitHub Actions 部署，首次使用需仓库管理员在 Settings → Pages 把 Source 选为 GitHub Actions）
+- 已导出 PDF：[slides.pdf](slides.pdf)（随仓库提交，内容与 `slides.md` 同步）
 - 线上体验：<https://openhai.top/workspace>
 - 源码：<https://github.com/Muhaymenul/openhai>
 

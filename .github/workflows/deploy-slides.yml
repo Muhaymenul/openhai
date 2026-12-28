@@ -1,0 +1,67 @@
+# 课程答辩幻灯片：构建 docs/slides 下的 Slidev 工程并部署到 GitHub Pages
+# 访问地址：https://<owner>.github.io/<repo>/slides/
+# 参考：https://sli.dev/guide/hosting
+
+name: Deploy slides
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/slides/**'
+      - '.github/workflows/deploy-slides.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 'lts/*'
+          cache: 'npm'
+          cache-dependency-path: 'docs/slides/package-lock.json'
+
+      - name: Install dependencies
+        run: npm ci
+        working-directory: docs/slides
+
+      - name: Build Slidev
+        run: npx slidev build slides.md --base /${{ github.event.repository.name }}/slides/ --out dist
+        working-directory: docs/slides
+
+      # history 路由下直接打开 /slides/3 这类幻灯片页码地址时，GitHub Pages 找不到实体文件，
+      # 需要 404.html 作为 SPA 入口。Slidev 构建通常已生成，这里再兜底复制一次。
+      - name: Add SPA fallback 404.html
+        run: cp dist/index.html dist/404.html
+        working-directory: docs/slides
+
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs/slides/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

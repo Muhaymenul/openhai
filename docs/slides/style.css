@@ -1,0 +1,549 @@
+/* 教研阅记 · openhai — 答辩幻灯片全局样式
+   与产品界面同源：暖纸底色、墨绿主色、衬线标题。 */
+
+:root {
+  --oh-paper: #f6f3ec;
+  --oh-paper-deep: #ece6d9;
+  --oh-card: #fffdf8;
+  --oh-ink: #1e2420;
+  --oh-green: #254f41;
+  --oh-green-mid: #3d6a58;
+  --oh-sage: #7c958b;
+  --oh-gold: #a9853f;
+  --oh-muted: #666b62;
+  --oh-line: #d9d3c4;
+  --oh-serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", Georgia, "Times New Roman", serif;
+  --oh-sans: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --oh-mono: "JetBrains Mono", "Fira Code", Consolas, "SFMono-Regular", Menlo, monospace;
+  --slidev-theme-primary: #254f41;
+}
+
+.slidev-layout {
+  background: var(--oh-paper);
+  color: var(--oh-ink);
+  font-family: var(--oh-sans);
+  font-size: 1rem;
+  padding: 1.7rem 2.6rem 1.45rem;
+  line-height: 1.5;
+}
+
+.slidev-layout h1 {
+  font-family: var(--oh-serif);
+  color: var(--oh-ink);
+  font-weight: 700;
+  font-size: 1.85rem;
+  line-height: 1.22;
+  letter-spacing: 0.01em;
+  margin: 0 0 0.5rem;
+}
+
+.slidev-layout h2 {
+  font-family: var(--oh-serif);
+  font-weight: 700;
+  font-size: 1.18rem;
+  line-height: 1.3;
+  margin: 0.55rem 0 0.25rem;
+}
+
+.slidev-layout h3 {
+  font-family: var(--oh-serif);
+  font-weight: 700;
+  font-size: 1rem;
+  line-height: 1.3;
+  margin: 0.4rem 0 0.2rem;
+}
+
+.slidev-layout p {
+  margin: 0.32rem 0;
+  line-height: 1.55;
+}
+
+.slidev-layout strong {
+  font-weight: 700;
+  color: var(--oh-ink);
+}
+
+.slidev-layout em {
+  font-style: normal;
+  color: var(--oh-green);
+}
+
+.slidev-layout a {
+  color: var(--oh-green);
+  text-decoration-color: rgba(37, 79, 65, 0.35);
+  text-underline-offset: 3px;
+}
+
+.slidev-layout :not(pre) > code {
+  font-family: var(--oh-mono);
+  font-size: 0.82em;
+  background: rgba(37, 79, 65, 0.08);
+  color: var(--oh-green);
+  border-radius: 0.28rem;
+  padding: 0.08rem 0.34rem;
+  letter-spacing: 0;
+}
+
+/* ——— 标题区的眉标 ——— */
+.oh-kicker {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  color: var(--oh-gold);
+  margin-bottom: 0.3rem;
+  font-family: var(--oh-sans);
+}
+.oh-kicker::before {
+  content: "";
+  display: block;
+  width: 1.2rem;
+  height: 2px;
+  background: var(--oh-gold);
+}
+
+.oh-lead {
+  font-size: 1rem;
+  color: var(--oh-muted);
+  line-height: 1.6;
+  margin: 0.1rem 0 0.7rem;
+}
+
+.oh-note {
+  font-size: 0.68rem;
+  color: var(--oh-muted);
+  line-height: 1.55;
+}
+
+.oh-em {
+  color: var(--oh-green);
+  font-weight: 600;
+}
+
+/* ——— 列表 ——— */
+.slidev-layout .oh-list {
+  list-style: none;
+  padding-left: 0;
+  margin: 0.15rem 0;
+}
+.slidev-layout .oh-list li {
+  position: relative;
+  padding-left: 0.95rem;
+  margin: 0.28rem 0;
+  line-height: 1.55;
+  font-size: 0.9rem;
+}
+.slidev-layout .oh-list li::before {
+  content: "";
+  position: absolute;
+  left: 0.12rem;
+  top: 0.62em;
+  width: 0.3rem;
+  height: 0.3rem;
+  border-radius: 50%;
+  background: var(--oh-green);
+  opacity: 0.75;
+}
+.slidev-layout .oh-list li strong {
+  color: var(--oh-green);
+}
+
+.slidev-layout .oh-list-sm li {
+  font-size: 0.8rem;
+  margin: 0.22rem 0;
+}
+
+/* ——— 编号步骤 ——— */
+.slidev-layout .oh-steps {
+  list-style: none;
+  padding-left: 0;
+  margin: 0.2rem 0;
+  counter-reset: ohstep;
+}
+.slidev-layout .oh-steps > li {
+  position: relative;
+  padding-left: 1.85rem;
+  margin: 0.58rem 0;
+  line-height: 1.5;
+  font-size: 0.9rem;
+  counter-increment: ohstep;
+}
+.slidev-layout .oh-steps > li::before {
+  content: counter(ohstep);
+  position: absolute;
+  left: 0;
+  top: 0.05em;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  background: var(--oh-green);
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--oh-sans);
+}
+
+/* ——— 卡片 ——— */
+.oh-grid {
+  display: grid;
+  gap: 0.55rem;
+}
+.oh-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.oh-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.oh-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.oh-cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+
+.oh-card {
+  background: var(--oh-card);
+  border: 1px solid var(--oh-line);
+  border-radius: 0.5rem;
+  padding: 0.62rem 0.72rem;
+  box-shadow: 0 1px 2px rgba(30, 36, 32, 0.035);
+}
+.oh-card h3 {
+  font-family: var(--oh-serif);
+  font-size: 1.04rem;
+  font-weight: 700;
+  color: var(--oh-green);
+  margin: 0 0 0.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.oh-card p {
+  font-size: 0.8rem;
+  line-height: 1.55;
+  margin: 0.2rem 0;
+}
+.oh-card .oh-list li {
+  font-size: 0.76rem;
+  margin: 0.2rem 0;
+}
+
+.oh-card-accent {
+  border-top: 3px solid var(--oh-green);
+}
+.oh-card-plain {
+  box-shadow: none;
+}
+
+/* ——— 标签 ——— */
+.oh-tag {
+  display: inline-block;
+  padding: 0.1rem 0.42rem;
+  border-radius: 999px;
+  font-size: 0.64rem;
+  line-height: 1.35;
+  border: 1px solid var(--oh-line);
+  color: var(--oh-muted);
+  background: #fff;
+  white-space: nowrap;
+}
+.oh-tag.green {
+  color: var(--oh-green);
+  border-color: rgba(37, 79, 65, 0.32);
+  background: rgba(37, 79, 65, 0.07);
+}
+.oh-tag.gold {
+  color: var(--oh-gold);
+  border-color: rgba(169, 133, 63, 0.36);
+  background: rgba(169, 133, 63, 0.08);
+}
+
+/* ——— 统计数字 ——— */
+.oh-stat {
+  background: var(--oh-card);
+  border: 1px solid var(--oh-line);
+  border-radius: 0.5rem;
+  padding: 0.55rem 0.68rem;
+}
+.oh-stat .num {
+  font-family: var(--oh-serif);
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--oh-green);
+  line-height: 1.15;
+}
+.oh-stat .num small {
+  font-size: 0.68rem;
+  font-weight: 500;
+  color: var(--oh-muted);
+  margin-left: 0.15rem;
+}
+.oh-stat .label {
+  font-size: 0.74rem;
+  color: var(--oh-muted);
+  line-height: 1.45;
+  margin-top: 0.16rem;
+}
+
+/* ——— 表格 ——— */
+.slidev-layout table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+  margin: 0.3rem 0 0.2rem;
+  line-height: 1.5;
+}
+.slidev-layout table th {
+  background: rgba(37, 79, 65, 0.08);
+  color: var(--oh-green);
+  font-weight: 600;
+  text-align: left;
+  padding: 0.34rem 0.55rem;
+  font-size: 0.76rem;
+  letter-spacing: 0.04em;
+  border-bottom: 1px solid var(--oh-line);
+  white-space: nowrap;
+}
+.slidev-layout table td {
+  padding: 0.34rem 0.55rem;
+  border-bottom: 1px solid var(--oh-line);
+  vertical-align: top;
+}
+.slidev-layout table tr:last-child td {
+  border-bottom: none;
+}
+.slidev-layout table td strong {
+  color: var(--oh-green);
+}
+
+/* ——— 引文块 ——— */
+.oh-quote {
+  border-left: 3px solid var(--oh-gold);
+  background: rgba(255, 253, 248, 0.75);
+  padding: 0.55rem 0.8rem;
+  border-radius: 0 0.4rem 0.4rem 0;
+  font-family: var(--oh-serif);
+  font-size: 0.98rem;
+  line-height: 1.65;
+  color: #343a33;
+  margin: 0.3rem 0;
+}
+
+/* ——— 图示壳 ——— */
+.oh-figure {
+  background: var(--oh-card);
+  border: 1px solid var(--oh-line);
+  border-radius: 0.5rem;
+  padding: 0.45rem 0.55rem;
+  box-shadow: 0 1px 2px rgba(30, 36, 32, 0.035);
+  overflow: hidden;
+}
+.oh-figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 0.32rem;
+}
+.oh-caption {
+  font-size: 0.66rem;
+  color: var(--oh-muted);
+  margin-top: 0.3rem;
+  line-height: 1.4;
+}
+
+/* ——— Mermaid ——— */
+.slidev-layout .mermaid {
+  display: flex;
+  justify-content: center;
+}
+.slidev-layout .mermaid svg {
+  max-width: 100% !important;
+  height: auto;
+}
+
+/* ——— 封面（首张幻灯片，:has 定位） ——— */
+.slidev-layout:has(.oh-cover) {
+  padding: 0 !important;
+  overflow: hidden;
+}
+.oh-cover {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 46% 54%;
+  background: var(--oh-paper);
+}
+.oh-cover-left {
+  padding: 2.1rem 1.2rem 1.4rem 2.3rem;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  z-index: 2;
+}
+.oh-cover-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--oh-serif);
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--oh-green);
+  letter-spacing: 0.06em;
+}
+.oh-cover-brand img {
+  width: 1.55rem;
+  height: 1.55rem;
+  border-radius: 50%;
+}
+.oh-cover-title {
+  font-family: var(--oh-serif);
+  font-size: 2.02rem;
+  font-weight: 700;
+  line-height: 1.32;
+  color: var(--oh-ink);
+  letter-spacing: 0.02em;
+  margin-top: 1.35rem;
+  margin-bottom: 0.35rem;
+}
+.oh-cover-en {
+  font-family: var(--oh-mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.28em;
+  color: var(--oh-gold);
+  text-transform: uppercase;
+  margin-bottom: 0.9rem;
+}
+.oh-cover-sub {
+  font-family: var(--oh-serif);
+  font-size: 1.02rem;
+  line-height: 1.6;
+  color: #3c423c;
+  margin-bottom: 0.55rem;
+}
+.oh-cover-line {
+  font-size: 0.82rem;
+  color: var(--oh-muted);
+  line-height: 1.6;
+}
+.oh-cover-meta {
+  margin-top: auto;
+  font-size: 0.72rem;
+  color: var(--oh-muted);
+  line-height: 1.7;
+  border-top: 1px solid var(--oh-line);
+  padding-top: 0.55rem;
+}
+.oh-cover-meta b {
+  color: var(--oh-green);
+  font-weight: 600;
+}
+.oh-cover-right {
+  position: relative;
+  overflow: hidden;
+}
+.oh-cover-right img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 44% 42%;
+}
+.oh-cover-right::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 90px;
+  background: linear-gradient(90deg, var(--oh-paper) 0%, rgba(246, 243, 236, 0) 100%);
+}
+.oh-cover-credit {
+  position: absolute;
+  right: 0.6rem;
+  bottom: 0.45rem;
+  z-index: 2;
+  font-size: 0.6rem;
+  color: rgba(255, 255, 255, 0.88);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+}
+
+/* ——— 页脚链接条 ——— */
+.oh-footbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  border-top: 1px solid var(--oh-line);
+  padding-top: 0.45rem;
+  margin-top: 0.55rem;
+  font-size: 0.72rem;
+  color: var(--oh-muted);
+}
+.oh-footbar b,
+.oh-footbar a {
+  color: var(--oh-green);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* ——— 流程条 ——— */
+.oh-flow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.32rem;
+  font-size: 0.8rem;
+  margin-top: 0.2rem;
+}
+.oh-flow span {
+  background: rgba(37, 79, 65, 0.09);
+  color: var(--oh-green);
+  padding: 0.16rem 0.48rem;
+  border-radius: 0.32rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.oh-flow i {
+  font-style: normal;
+  color: var(--oh-muted);
+  font-size: 0.72rem;
+}
+
+/* ——— 标语条 ——— */
+.oh-banner {
+  margin-top: 0.55rem;
+  background: var(--oh-green);
+  color: #f6f3ec;
+  border-radius: 0.5rem;
+  padding: 0.42rem 0.8rem;
+  font-size: 0.9rem;
+  letter-spacing: 0.03em;
+  text-align: center;
+  font-family: var(--oh-serif);
+  font-weight: 600;
+}
+
+/* ——— 总结页垂直居中 ——— */
+.slidev-layout.oh-center-slide {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.oh-card .katex-display {
+  margin: 0.28rem 0;
+  padding: 0;
+}
+.oh-card .katex-display > .katex {
+  font-size: 1.05em;
+}
+
+/* ——— 结束页 ——— */
+.oh-end {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+}
+.oh-end .oh-cover-title {
+  margin-top: 0.4rem;
+}

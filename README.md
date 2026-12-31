@@ -4,7 +4,7 @@
 
 [公开测试版启动与管理](docs/software/public-test.md) · [阅读助手护栏](docs/software/guardrails.md) · [小组试用指南](docs/software/classroom.md) · [多用户与跨文献验收](tests/reports/多用户与跨文献验收.md) · [高亮和启动实测](tests/reports/高亮与课堂启动验收.md) · [系统架构](docs/software/architecture.md) · [部署与备份](docs/software/deployment.md) · [首次交付验收](tests/reports/验收报告.md)
 
-[测试入口](tests/README.md) · [回归用例](tests/openhai_agent_demo_user_test/web-regression.md) · [学生评分表](tests/openhai_agent_demo_user_test/student-scorecard.md) · [优化前后对比](tests/reports/web-regression-20261223.md) · [安全与私密反馈](SECURITY.md)
+[测试入口](tests/README.md) · [回归用例](tests/openhai_agent_demo_user_test/web-regression.md) · [学生评分表](tests/openhai_agent_demo_user_test/student-scorecard.md) · [学生实测表（12 月 24 日）](tests/reports/教研阅记用户测试表-学生版.md) · [优化前后对比](tests/reports/web-regression-20261223.md) · [安全与私密反馈](SECURITY.md)
 
 **当前源码**　从 GitHub 下载的源码不含 Docker 镜像。首次运行请先按[从源码构建](docs/software/deployment.md#3从源码构建)准备四个镜像，再用 `python -B deploy/trial.py preview` 启动本机预览。已收到试用网址的同学使用浏览器即可。
 

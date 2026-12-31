@@ -54,7 +54,7 @@ PowerShell 安装相同依赖后，先执行 `$env:PYTHONPATH = 'code/backend;co
 
 1. 按[本机预览说明](../docs/software/public-test.md)准备隔离实例。使用[三份合成 PDF](../examples/)和两个普通测试账户，按[用户任务](openhai_agent_demo_user_test/README.md)检查基本流程。
 2. 按[17 个回归场景](openhai_agent_demo_user_test/web-regression.md)执行 12 项原问题、3 个页码场景和 2 个数据场景。只操作本次新建的测试记录。记录使用的材料、页码、观察结果与未测原因。
-3. 按[33 项评分表](openhai_agent_demo_user_test/student-scorecard.md)评价可用性。历史结果见[优化前后对比](reports/web-regression-20261223.md)。评分、用例数、自动测试数的分母各自独立。
+3. 按[33 项评分表](openhai_agent_demo_user_test/student-scorecard.md)评价可用性。历史结果见[12 月 23 日优化前后对比](reports/web-regression-20261223.md)和[12 月 24 日学生实测表](reports/教研阅记用户测试表-学生版.md)。两次记录的测试环境不同，请分别解读。评分、用例数、自动测试数的分母各自独立。
 4. [integration 目录](integration/)根部的独立脚本有额外环境要求，不包含在上述三项作业的默认测试范围中。先核实目标实例、凭据、写入和清理范围，再选择执行。模型调用会外发材料并可能产生费用，未经授权时标记未测。
 
 发现问题时记录提交号、环境、复现条件、期望与实际结果。上传前移除个人资料、地址、配置、身份信息和私有原文。涉及越权或泄漏时按[安全说明](../SECURITY.md)私下报告。
